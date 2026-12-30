@@ -139,6 +139,7 @@ class AppCatalogTest {
         val pinned = AppCatalog.resolveHero("com.zwift.zwiftgame", OpenRideVariant.STANDARD, installed, apiLevel = 29)
         assertTrue(pinned is HeroResolution.Resolved)
         assertEquals("com.zwift.zwiftgame", (pinned as HeroResolution.Resolved).app.packageName)
+        assertEquals("Open Zwift", pinned.ctaLabel)
         assertTrue(pinned.isExplicitPin)
 
         // If pinned app is uninstalled, falls back automatically to OpenRide on API 29+
@@ -146,6 +147,7 @@ class AppCatalogTest {
         val fallback = AppCatalog.resolveHero("com.zwift.zwiftgame", OpenRideVariant.STANDARD, withoutZwift, apiLevel = 29)
         assertTrue(fallback is HeroResolution.Resolved)
         assertEquals(AppCatalog.PKG_OPENRIDE, (fallback as HeroResolution.Resolved).app.packageName)
+        assertEquals("Take a Class", fallback.ctaLabel)
         assertFalse(fallback.isExplicitPin)
     }
 

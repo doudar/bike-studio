@@ -82,19 +82,19 @@ data class StorageStatus(
 
 enum class GuardState(val badge: String, val headline: String, val detail: String, val accent: Int) {
     PROTECTED(
-        "●  Bike Status",
+        "Bike Status",
         "You're all set",
         "Bike Studio is your Home screen and opens whenever your bike wakes up.",
         StudioTheme.GREEN,
     ),
     PARTIAL(
-        "●  Review setup",
+        "Review setup",
         "Peloton sign-in screen may reappear",
         "Bike Studio is your Home screen, but Peloton may ask you to sign in after the screen sleeps.",
         StudioTheme.YELLOW,
     ),
     NEEDS_SETUP(
-        "●  Finish setup",
+        "Finish setup",
         "Set Bike Studio as Home",
         "Make Bike Studio your default so pressing Home always brings you back here.",
         StudioTheme.RED,
@@ -179,7 +179,7 @@ object BikeHealth {
                     severity = DiagnosticSeverity.ACTION,
                     title = "Peloton Home is back",
                     detail = "Set Bike Studio as your home screen again.",
-                    actionLabel = "Set as Home  →",
+                    actionLabel = "Set as Home",
                     action = DiagnosticAction.OPEN_HOME_SETTINGS,
                 ),
             )
@@ -386,13 +386,13 @@ object BikeHealth {
             report.grupettoBetaInstalled
         return when {
             report.storage.level == StorageLevel.CRITICAL ->
-                "●  Storage critical  ·  ${report.storage.formattedFree()}" to StudioTheme.RED
+                "Storage critical  ·  ${report.storage.formattedFree()}" to StudioTheme.RED
             report.guardState == GuardState.NEEDS_SETUP ->
                 report.guardState.badge to report.guardState.accent
             !hasRideApp ->
-                "●  Add a riding app" to StudioTheme.YELLOW
+                "Add a riding app" to StudioTheme.YELLOW
             report.storage.level == StorageLevel.LOW ->
-                "●  Low storage  ·  ${report.storage.formattedFree()}" to StudioTheme.YELLOW
+                "Low storage  ·  ${report.storage.formattedFree()}" to StudioTheme.YELLOW
             report.guardState == GuardState.PARTIAL ->
                 report.guardState.badge to report.guardState.accent
             else ->

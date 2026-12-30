@@ -245,7 +245,8 @@ object StudioDialogs {
         )
         header.addView(titleCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-        val getAppsBtn = StudioTheme.label(activity, "+  Get Apps", 17f, StudioTheme.CYAN, bold = true).apply {
+        val getAppsBtn = StudioTheme.label(activity, "Get Apps", 17f, StudioTheme.CYAN, bold = true).apply {
+            setLabelIcon(R.drawable.ic_add)
             gravity = Gravity.CENTER
             background = StudioTheme.surface(activity, StudioTheme.CARD_TOP, StudioTheme.CARD_BOT, StudioTheme.CARD_STROKE, 16)
             setPadding(StudioTheme.dp(activity, 20), 0, StudioTheme.dp(activity, 20), 0)
@@ -324,26 +325,8 @@ object StudioDialogs {
                         )
                     }
 
-                    val iconView: View = if (app.icon != null) {
-                        ImageView(activity).apply {
-                            setImageDrawable(app.icon)
-                            scaleType = ImageView.ScaleType.FIT_CENTER
-                        }
-                    } else {
-                        val initials = app.label.trim().take(2).uppercase().ifEmpty { "?" }
-                        StudioTheme.label(activity, initials, 18f, StudioTheme.WHITE, bold = true).apply {
-                            gravity = Gravity.CENTER
-                            background = StudioTheme.surface(
-                                activity,
-                                StudioTheme.HERO_TOP,
-                                StudioTheme.HERO_BOT,
-                                app.accentColor,
-                                14,
-                            )
-                        }
-                    }
                     tile.addView(
-                        iconView,
+                        appIcon(activity, app, 14),
                         LinearLayout.LayoutParams(iconSizePx, iconSizePx).apply {
                             bottomMargin = StudioTheme.dp(activity, 10)
                         },
@@ -549,7 +532,7 @@ object StudioDialogs {
                     22f,
                     report.guardState.accent,
                     bold = true,
-                ),
+                ).apply { setLabelIcon(R.drawable.ic_status_dot) },
             )
             banner.addView(
                 StudioTheme.label(activity, report.guardState.detail, 16f, StudioTheme.SUBTITLE).apply {
@@ -557,7 +540,7 @@ object StudioDialogs {
                 },
             )
             if (report.guardState == GuardState.NEEDS_SETUP) {
-                val setHome = primaryActionButton(activity, "Set Bike Studio as Default Home  →", StudioTheme.YELLOW, StudioTheme.INK) {
+                val setHome = primaryActionButton(activity, "Set Bike Studio as Default Home", StudioTheme.YELLOW, StudioTheme.INK, showArrow = true) {
                     dialog.dismiss()
                     onOpenHomeSettings()
                 }
@@ -697,7 +680,9 @@ object StudioDialogs {
                     }
                     val fText = StudioTheme.column(activity)
                     fText.addView(
-                        StudioTheme.label(activity, "●  ${finding.title}", 17f, finding.severity.accent, bold = true),
+                        StudioTheme.label(activity, finding.title, 17f, finding.severity.accent, bold = true).apply {
+                            setLabelIcon(R.drawable.ic_status_dot)
+                        },
                     )
                     fText.addView(
                         StudioTheme.label(activity, finding.detail, 14f, StudioTheme.SUBTITLE).apply {
@@ -711,6 +696,7 @@ object StudioDialogs {
                             finding.actionLabel,
                             if (finding.severity == DiagnosticSeverity.ACTION) StudioTheme.YELLOW else StudioTheme.TOOL_TOP,
                             if (finding.severity == DiagnosticSeverity.ACTION) StudioTheme.INK else StudioTheme.WHITE,
+                            showArrow = finding.action == DiagnosticAction.OPEN_HOME_SETTINGS,
                         ) {
                             dialog.dismiss()
                             when (finding.action) {
@@ -768,13 +754,16 @@ object StudioDialogs {
                             setPadding(0, StudioTheme.dp(activity, 3), 0, StudioTheme.dp(activity, 8))
                         },
                     )
-                    val badgeColor = when {
-                        readiness.ready -> StudioTheme.GREEN
-                        readiness.unsupported -> StudioTheme.MUTED
-                        else -> StudioTheme.CYAN
+                    val (badgeColor, badgeIcon) = when {
+                        readiness.ready -> StudioTheme.GREEN to R.drawable.ic_check
+                        readiness.unsupported -> StudioTheme.MUTED to R.drawable.ic_status_dot
+                        else -> StudioTheme.CYAN to R.drawable.ic_arrow_right
                     }
-                    val prefix = if (readiness.ready) "✓  " else if (readiness.unsupported) "•  " else "→  "
-                    gCard.addView(StudioTheme.label(activity, "$prefix${readiness.statusLabel}", 13f, badgeColor, bold = true))
+                    gCard.addView(
+                        StudioTheme.label(activity, readiness.statusLabel, 13f, badgeColor, bold = true).apply {
+                            setLabelIcon(badgeIcon)
+                        },
+                    )
                     if (!readiness.ready && !readiness.unsupported) {
                         StudioTheme.bindTouch(activity, gCard, 16) {
                             dialog.dismiss()
@@ -820,7 +809,9 @@ object StudioDialogs {
                     LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
                 )
                 storageTop.addView(
-                    StudioTheme.label(activity, "●  ${st.level.label}  ·  ${st.formattedTotal()}", 15f, st.level.accent, bold = true),
+                    StudioTheme.label(activity, "${st.level.label}  ·  ${st.formattedTotal()}", 15f, st.level.accent, bold = true).apply {
+                        setLabelIcon(R.drawable.ic_status_dot)
+                    },
                 )
                 storageCard.addView(storageTop)
 
@@ -864,9 +855,10 @@ object StudioDialogs {
                 storageFooter.addView(
                     primaryActionButton(
                         activity,
-                        "Manage Storage  →",
+                        "Manage Storage",
                         if (st.level == StorageLevel.CRITICAL) StudioTheme.YELLOW else StudioTheme.TOOL_TOP,
                         if (st.level == StorageLevel.CRITICAL) StudioTheme.INK else StudioTheme.WHITE,
+                        showArrow = true,
                     ) {
                         dialog.dismiss()
                         onOpenStorageSettings()
@@ -921,9 +913,10 @@ object StudioDialogs {
             step1Row.addView(
                 primaryActionButton(
                     activity,
-                    if (report.pelotonActivityDisabled) "Enable Peloton App  →" else "Peloton App Info (Already Enabled)",
+                    if (report.pelotonActivityDisabled) "Enable Peloton App" else "Peloton App Info (Already Enabled)",
                     if (report.pelotonActivityDisabled) StudioTheme.GREEN else StudioTheme.TOOL_TOP,
                     if (report.pelotonActivityDisabled) StudioTheme.INK else StudioTheme.MUTED,
+                    showArrow = report.pelotonActivityDisabled,
                 ) {
                     dialog.dismiss()
                     onOpenPelotonAppInfo(AppCatalog.PKG_PELOTON_ACTIVITY)
@@ -934,7 +927,7 @@ object StudioDialogs {
             )
             if (report.pelotonPluginDisabled) {
                 step1Row.addView(
-                    primaryActionButton(activity, "Enable Peloton System Screen  →", StudioTheme.TOOL_TOP, StudioTheme.LAVENDER) {
+                    primaryActionButton(activity, "Enable Peloton System Screen", StudioTheme.TOOL_TOP, StudioTheme.LAVENDER, showArrow = true) {
                         dialog.dismiss()
                         onOpenPelotonAppInfo(AppCatalog.PKG_PELOTON_PLUGIN_UI)
                     },
@@ -946,14 +939,14 @@ object StudioDialogs {
             rollbackCard.addView(
                 StudioTheme.label(
                     activity,
-                    "2. Switch Default Home Screen back to Peloton → Always:",
+                    "2. To restore Peloton as your Home screen, choose Peloton, then tap Always.",
                     17f,
                     StudioTheme.WHITE,
                     bold = true,
                 ),
             )
             rollbackCard.addView(
-                primaryActionButton(activity, "Open Home Screen Picker  →", StudioTheme.YELLOW, StudioTheme.INK) {
+                primaryActionButton(activity, "Open Home Screen Picker", StudioTheme.YELLOW, StudioTheme.INK, showArrow = true) {
                     dialog.dismiss()
                     onOpenHomeSettings()
                 },
@@ -1470,12 +1463,12 @@ object StudioDialogs {
                 row.addView(
                     StudioTheme.label(
                         activity,
-                        if (selected) "✓  Selected" else meta,
+                        if (selected) "Selected" else meta,
                         14f,
                         if (selected) StudioTheme.YELLOW else StudioTheme.MUTED,
                         bold = selected,
                         singleLine = true,
-                    ),
+                    ).apply { if (selected) setLabelIcon(R.drawable.ic_check) },
                 )
                 StudioTheme.bindTouch(activity, row, 16) {
                     dialog.dismiss()
@@ -1490,9 +1483,9 @@ object StudioDialogs {
             }
 
             addRow(
-                label = "✨  Automatic",
+                label = "Automatic",
                 meta = "Default",
-                icon = null,
+                icon = activity.getDrawable(R.drawable.ic_sparkles),
                 selected = selectedHeroPackage == null,
             ) { onPick(null) }
 
@@ -1512,6 +1505,18 @@ object StudioDialogs {
             }
         }
     }
+
+    private fun appIcon(activity: Activity, app: InstalledApp, radiusDp: Int): ImageView =
+        if (app.icon != null) {
+            ImageView(activity).apply {
+                setImageDrawable(app.icon)
+                scaleType = ImageView.ScaleType.FIT_CENTER
+            }
+        } else {
+            StudioTheme.icon(activity, R.drawable.ic_app, StudioTheme.WHITE).apply {
+                background = StudioTheme.surface(activity, StudioTheme.HERO_TOP, StudioTheme.HERO_BOT, app.accentColor, radiusDp)
+            }
+        }
 
     private fun bigDialogRowButton(
         activity: Activity,
@@ -1570,9 +1575,11 @@ object StudioDialogs {
         text: String,
         bgColor: Int,
         textColor: Int,
+        showArrow: Boolean = false,
         onClick: () -> Unit,
     ): TextView =
         StudioTheme.label(activity, text, 17f, textColor, bold = true).apply {
+            if (showArrow) setLabelIcon(R.drawable.ic_arrow_right, atEnd = true)
             gravity = Gravity.CENTER
             background = StudioTheme.surface(activity, bgColor, bgColor, StudioTheme.CARD_STROKE, 16)
             setPadding(StudioTheme.dp(activity, 22), 0, StudioTheme.dp(activity, 22), 0)
@@ -1592,7 +1599,8 @@ object StudioDialogs {
         box.addView(StudioTheme.label(activity, summary, 15f, StudioTheme.SUBTITLE))
 
         var expanded = false
-        val toggle = StudioTheme.label(activity, "Show computer instructions  ▾", 14f, StudioTheme.LAVENDER, bold = true).apply {
+        val toggle = StudioTheme.label(activity, "Show computer instructions", 14f, StudioTheme.LAVENDER, bold = true).apply {
+            setLabelIcon(R.drawable.ic_expand_more, atEnd = true)
             setPadding(0, StudioTheme.dp(activity, 8), StudioTheme.dp(activity, 12), StudioTheme.dp(activity, 4))
         }
         val cmdView = StudioTheme.label(activity, command, 13f, StudioTheme.MUTED).apply {
@@ -1608,7 +1616,8 @@ object StudioDialogs {
         }
         StudioTheme.bindTouch(activity, toggle, 10) {
             expanded = !expanded
-            toggle.text = if (expanded) "Hide computer instructions  ▴" else "Show computer instructions  ▾"
+            toggle.text = if (expanded) "Hide computer instructions" else "Show computer instructions"
+            toggle.setLabelIcon(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more, atEnd = true)
             cmdView.visibility = if (expanded) View.VISIBLE else View.GONE
         }
         box.addView(toggle)
@@ -1761,25 +1770,8 @@ object StudioDialogs {
                     )
                 }
                 val iconPx = StudioTheme.dp(activity, 48)
-                val iconView: View = if (store.icon != null) {
-                    ImageView(activity).apply {
-                        setImageDrawable(store.icon)
-                        scaleType = ImageView.ScaleType.FIT_CENTER
-                    }
-                } else {
-                    StudioTheme.label(
-                        activity,
-                        store.label.take(2).uppercase(),
-                        16f,
-                        StudioTheme.WHITE,
-                        bold = true,
-                    ).apply {
-                        gravity = Gravity.CENTER
-                        background = StudioTheme.surface(activity, StudioTheme.HERO_TOP, StudioTheme.HERO_BOT, store.accentColor, 12)
-                    }
-                }
                 row.addView(
-                    iconView,
+                    appIcon(activity, store, 12),
                     LinearLayout.LayoutParams(iconPx, iconPx).apply {
                         rightMargin = StudioTheme.dp(activity, 18)
                     },
@@ -1793,7 +1785,8 @@ object StudioDialogs {
                 )
                 row.addView(infoCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
                 row.addView(
-                    StudioTheme.label(activity, "Open  →", 16f, StudioTheme.CYAN, bold = true).apply {
+                    StudioTheme.label(activity, "Open", 16f, StudioTheme.CYAN, bold = true).apply {
+                        setLabelIcon(R.drawable.ic_arrow_right, atEnd = true)
                         setPadding(StudioTheme.dp(activity, 16), 0, 0, 0)
                     },
                 )

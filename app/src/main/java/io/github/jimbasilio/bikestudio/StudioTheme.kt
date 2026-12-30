@@ -10,8 +10,22 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.accessibility.AccessibilityNodeInfo
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
+import kotlin.math.roundToInt
+
+// Some bike firmware lacks symbol and emoji fonts. Keep icons separate from the spoken label.
+internal fun TextView.setLabelIcon(icon: Int?, atEnd: Boolean = false) {
+    val drawable = icon?.let { context.getDrawable(it)?.mutate() }?.apply {
+        val size = textSize.roundToInt()
+        setBounds(0, 0, size, size)
+        setTint(currentTextColor)
+    }
+    compoundDrawablePadding = if (drawable == null) 0 else StudioTheme.dp(context, 6)
+    if (atEnd) setCompoundDrawablesRelative(null, null, drawable, null)
+    else setCompoundDrawablesRelative(drawable, null, null, null)
+}
 
 object StudioTheme {
     // Signature Bike Studio dark plum / purple / lavender / gold palette
@@ -103,6 +117,13 @@ object StudioTheme {
                 isSingleLine = true
                 ellipsize = TextUtils.TruncateAt.END
             }
+        }
+
+    fun icon(ctx: Context, icon: Int, color: Int): ImageView =
+        ImageView(ctx).apply {
+            scaleType = ImageView.ScaleType.CENTER
+            setImageResource(icon)
+            imageTintList = ColorStateList.valueOf(color)
         }
 
     fun column(ctx: Context): LinearLayout =

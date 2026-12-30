@@ -322,7 +322,7 @@ class StudioActivity : Activity() {
             else Toast.makeText(this, "${app.label} couldn't open", Toast.LENGTH_SHORT).show()
         }.also { it.attach(header) }
 
-        headphonesPill = headerPill("🎧  Headphones", StudioTheme.WHITE) {
+        headphonesPill = headerPill("Headphones", StudioTheme.WHITE) {
             openIntent(
                 Intent(Settings.ACTION_BLUETOOTH_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
                 "Bluetooth settings",
@@ -347,7 +347,7 @@ class StudioActivity : Activity() {
             },
         )
 
-        healthPill = headerPill("●  Bike Status", StudioTheme.MUTED) {
+        healthPill = headerPill("Bike Status", StudioTheme.MUTED) {
             healthReport?.let { openBikeHealth(it, focusReturnToStock = false) }
         }
         header.addView(
@@ -515,6 +515,7 @@ class StudioActivity : Activity() {
         healthPill?.apply {
             text = pillText
             setTextColor(pillAccent)
+            setLabelIcon(R.drawable.ic_status_dot)
             background = StudioTheme.surface(
                 this@StudioActivity,
                 StudioTheme.TOOL_TOP,
@@ -599,14 +600,14 @@ class StudioActivity : Activity() {
         }
         for (layout in HomeLayout.values()) {
             val active = config.layout == layout
-            val glyph = if (layout == HomeLayout.THREE_APPS) "⊞  " else "▦  "
             val seg = StudioTheme.label(
                 this,
-                "$glyph${layout.label}",
+                layout.label,
                 15f,
                 if (active) StudioTheme.INK else StudioTheme.SUBTITLE,
                 bold = true,
             ).apply {
+                setLabelIcon(if (layout == HomeLayout.THREE_APPS) R.drawable.ic_grid else R.drawable.ic_grid_six)
                 gravity = Gravity.CENTER
                 background = if (active) {
                     StudioTheme.surface(this@StudioActivity, StudioTheme.LAVENDER, StudioTheme.LAVENDER, StudioTheme.LAVENDER, 10)
@@ -697,19 +698,14 @@ class StudioActivity : Activity() {
                     24,
                     strokeDp = 2,
                 )
-                addView(
-                    StudioTheme.label(this@StudioActivity, "＋  Add app", if (large) 20f else 18f, StudioTheme.LAVENDER, bold = true).apply {
-                        gravity = Gravity.CENTER
-                    },
-                )
+                addView(addAppLabel(if (large) 20f else 18f, StudioTheme.LAVENDER))
             }
             wrapper.addView(emptyCard, FrameLayout.LayoutParams(-1, -1))
         } else {
             val content = buildAppTileVisual(app, large, StudioTheme.CARD_STROKE, 1, selectedTint = false)
             wrapper.addView(content, FrameLayout.LayoutParams(-1, -1))
 
-            val badge = StudioTheme.label(this, "✎", 14f, StudioTheme.LAVENDER, bold = true).apply {
-                gravity = Gravity.CENTER
+            val badge = StudioTheme.icon(this, R.drawable.ic_edit, StudioTheme.LAVENDER).apply {
                 background = StudioTheme.surface(this@StudioActivity, StudioTheme.TOOL_TOP, StudioTheme.TOOL_BOT, StudioTheme.CARD_STROKE, 10)
             }
             wrapper.addView(
@@ -964,6 +960,7 @@ class StudioActivity : Activity() {
                     setPadding(0, StudioTheme.dp(this@StudioActivity, 26), 0, 0)
                 }
                 val cta = StudioTheme.label(this, resolution.ctaLabel, 21f, StudioTheme.INK, bold = true).apply {
+                    setLabelIcon(R.drawable.ic_arrow_right, atEnd = true)
                     gravity = Gravity.CENTER
                     background = StudioTheme.surface(this@StudioActivity, StudioTheme.YELLOW, StudioTheme.YELLOW, StudioTheme.YELLOW, 18)
                     setPadding(StudioTheme.dp(this@StudioActivity, 26), 0, StudioTheme.dp(this@StudioActivity, 26), 0)
@@ -985,7 +982,8 @@ class StudioActivity : Activity() {
                 val actions = StudioTheme.row(this).apply {
                     setPadding(0, StudioTheme.dp(this@StudioActivity, 26), 0, 0)
                 }
-                val cta = StudioTheme.label(this, "Choose App  →", 21f, StudioTheme.INK, bold = true).apply {
+                val cta = StudioTheme.label(this, "Choose App", 21f, StudioTheme.INK, bold = true).apply {
+                    setLabelIcon(R.drawable.ic_arrow_right, atEnd = true)
                     gravity = Gravity.CENTER
                     background = StudioTheme.surface(this@StudioActivity, StudioTheme.YELLOW, StudioTheme.YELLOW, StudioTheme.YELLOW, 18)
                     setPadding(StudioTheme.dp(this@StudioActivity, 26), 0, StudioTheme.dp(this@StudioActivity, 26), 0)
@@ -1003,11 +1001,12 @@ class StudioActivity : Activity() {
         if (editing) {
             val changePill = StudioTheme.label(
                 this,
-                if (heroSelected) "✓  Choosing main card" else "✎  Change main card",
+                if (heroSelected) "Choosing main card" else "Change main card",
                 15f,
                 StudioTheme.YELLOW,
                 bold = true,
             ).apply {
+                setLabelIcon(if (heroSelected) R.drawable.ic_check else R.drawable.ic_edit)
                 gravity = Gravity.CENTER
                 background = StudioTheme.surface(
                     this@StudioActivity,
@@ -1198,6 +1197,13 @@ class StudioActivity : Activity() {
         return tile
     }
 
+    private fun addAppLabel(sp: Float, color: Int): TextView =
+        StudioTheme.label(this, "Add app", sp, color, bold = true).apply {
+            setLabelIcon(R.drawable.ic_add)
+            // Center the icon and text together inside the full-size touch target.
+            layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        }
+
     private fun emptyHomeSlotTile(slotIdx: Int, large: Boolean): LinearLayout =
         StudioTheme.column(this).apply {
             gravity = Gravity.CENTER
@@ -1209,11 +1215,7 @@ class StudioActivity : Activity() {
                 24,
                 strokeDp = 1,
             )
-            addView(
-                StudioTheme.label(this@StudioActivity, "＋  Add app", if (large) 19f else 17f, StudioTheme.MUTED, bold = true).apply {
-                    gravity = Gravity.CENTER
-                },
-            )
+            addView(addAppLabel(if (large) 19f else 17f, StudioTheme.MUTED))
             StudioTheme.bindTouch(this@StudioActivity, this, 24) {
                 openSlotPickerForHome(currentApp = null, slotIdx = slotIdx)
             }
@@ -1362,10 +1364,8 @@ class StudioActivity : Activity() {
                     StudioTheme.dp(this@StudioActivity, 20),
                 )
                 addView(
-                    StudioTheme.label(this@StudioActivity, "⊞", 40f, StudioTheme.MUTED, bold = true).apply {
-                        gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                    },
-                    LinearLayout.LayoutParams(StudioTheme.dp(this@StudioActivity, 54), StudioTheme.dp(this@StudioActivity, 54)).apply {
+                    StudioTheme.icon(this@StudioActivity, R.drawable.ic_grid, StudioTheme.MUTED),
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, StudioTheme.dp(this@StudioActivity, 54)).apply {
                         bottomMargin = StudioTheme.dp(this@StudioActivity, 14)
                     },
                 )
@@ -1393,9 +1393,7 @@ class StudioActivity : Activity() {
                     StudioTheme.dp(this@StudioActivity, 12),
                 )
                 addView(
-                    StudioTheme.label(this@StudioActivity, "⊞", 32f, StudioTheme.MUTED, bold = true).apply {
-                        gravity = Gravity.CENTER
-                    },
+                    StudioTheme.icon(this@StudioActivity, R.drawable.ic_grid, StudioTheme.MUTED),
                     LinearLayout.LayoutParams(StudioTheme.dp(this@StudioActivity, 44), StudioTheme.dp(this@StudioActivity, 44)).apply {
                         rightMargin = StudioTheme.dp(this@StudioActivity, 14)
                     },
@@ -1427,8 +1425,8 @@ class StudioActivity : Activity() {
         inner.alpha = 0.72f
         return FrameLayout(this).apply {
             addView(inner, FrameLayout.LayoutParams(-1, -1))
-            val lock = StudioTheme.label(this@StudioActivity, "🔒", 13f, StudioTheme.MUTED).apply {
-                gravity = Gravity.CENTER
+            val lock = StudioTheme.icon(this@StudioActivity, R.drawable.ic_lock, StudioTheme.MUTED).apply {
+                contentDescription = "Locked"
                 background = StudioTheme.surface(this@StudioActivity, StudioTheme.TOOL_TOP, StudioTheme.TOOL_BOT, StudioTheme.TOOL_STROKE, 10)
             }
             addView(
@@ -1568,8 +1566,9 @@ class StudioActivity : Activity() {
         val available = updateStatuses.count { it.hasUpdate }
         updatesPill?.apply {
             if (available > 0) {
-                text = if (available == 1) "↑  1 update" else "↑  $available updates"
+                text = if (available == 1) "1 update" else "$available updates"
                 setTextColor(StudioTheme.YELLOW)
+                setLabelIcon(R.drawable.ic_arrow_up)
                 background = StudioTheme.surface(
                     this@StudioActivity,
                     StudioTheme.HERO_TOP,
@@ -1580,6 +1579,7 @@ class StudioActivity : Activity() {
             } else {
                 text = "Updates"
                 setTextColor(StudioTheme.WHITE)
+                setLabelIcon(null)
                 background = StudioTheme.surface(
                     this@StudioActivity,
                     StudioTheme.TOOL_TOP,
@@ -1672,8 +1672,9 @@ class StudioActivity : Activity() {
             ?.productName
             ?.toString()
             ?.takeIf { it.isNotBlank() }
-        pill.text = if (btName == null) "🎧  Headphones" else "🎧  $btName"
+        pill.text = btName ?: "Headphones"
         pill.setTextColor(if (btName == null) StudioTheme.WHITE else StudioTheme.GREEN)
+        pill.setLabelIcon(R.drawable.ic_headphones)
     }
 
     private fun headerPill(text: String, color: Int, onClick: () -> Unit): TextView =

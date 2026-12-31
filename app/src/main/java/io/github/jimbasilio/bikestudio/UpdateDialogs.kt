@@ -643,7 +643,9 @@ class UpdateDialogController(
         }
         if (notesToShow.isNotEmpty()) {
             val toggleView = StudioTheme.label(activity, "", 14f, StudioTheme.LAVENDER, bold = true).apply {
-                setPadding(0, StudioTheme.dp(activity, 12), StudioTheme.dp(activity, 12), StudioTheme.dp(activity, 4))
+                gravity = Gravity.CENTER_VERTICAL
+                minHeight = StudioTheme.dp(activity, 48)
+                setPadding(0, StudioTheme.dp(activity, 8), StudioTheme.dp(activity, 12), StudioTheme.dp(activity, 8))
             }
             val notesBox = StudioTheme.column(activity).apply {
                 background = StudioTheme.surface(
@@ -686,7 +688,10 @@ class UpdateDialogController(
                 renderNotes(expanded)
             }
 
-            card.addView(toggleView)
+            card.addView(
+                toggleView,
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT),
+            )
             card.addView(
                 notesBox,
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {

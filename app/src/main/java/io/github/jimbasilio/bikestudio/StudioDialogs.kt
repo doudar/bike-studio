@@ -1600,8 +1600,10 @@ object StudioDialogs {
 
         var expanded = false
         val toggle = StudioTheme.label(activity, "Show computer instructions", 14f, StudioTheme.LAVENDER, bold = true).apply {
+            gravity = Gravity.CENTER_VERTICAL
+            minHeight = StudioTheme.dp(activity, 48)
             setLabelIcon(R.drawable.ic_expand_more, atEnd = true)
-            setPadding(0, StudioTheme.dp(activity, 8), StudioTheme.dp(activity, 12), StudioTheme.dp(activity, 4))
+            setPadding(0, StudioTheme.dp(activity, 8), StudioTheme.dp(activity, 12), StudioTheme.dp(activity, 8))
         }
         val cmdView = StudioTheme.label(activity, command, 13f, StudioTheme.MUTED).apply {
             typeface = android.graphics.Typeface.MONOSPACE
@@ -1620,7 +1622,10 @@ object StudioDialogs {
             toggle.setLabelIcon(if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more, atEnd = true)
             cmdView.visibility = if (expanded) View.VISIBLE else View.GONE
         }
-        box.addView(toggle)
+        box.addView(
+            toggle,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT),
+        )
         box.addView(
             cmdView,
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {

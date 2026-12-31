@@ -238,8 +238,8 @@ object AppCatalog {
             else -> app.subtitle ?: "Your main card"
         }
         val cta = when {
-            isOpenRide -> "Take a Class  →"
-            else -> "Open ${app.label}  →"
+            isOpenRide -> "Take a Class"
+            else -> "Open ${app.label}"
         }
         val displayApp = if (isOpenRide) app.copy(label = "OpenRide") else app
         return HeroResolution.Resolved(

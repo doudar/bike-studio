@@ -53,6 +53,7 @@ Test across these three mindsets whenever running observed sessions (include var
 | **Glanceability** | Rider identifies the primary ride action within 5 seconds. |
 | **Accidental input** | Double taps, slight finger drift, and unintended long presses — including a resting hand on the main card mid-ride — cause zero destructive changes. |
 | **Status recognition** | Ready / warning / action-needed states are distinguishable by text + icon, not color alone. |
+| **Icons** | Check Music, Headphones, All Apps, and the edit and lock badges in both Customize layouts. Verify the icons appear without missing-character boxes and the release notes arrow changes direction when tapped. |
 | **Overlay clearance** | Video controls, navigation, and floating metrics remain reachable when shown together. |
 
 ---

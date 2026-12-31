@@ -68,7 +68,8 @@ class UpdateDialogController(
         titleCol.addView(subtitleView)
         header.addView(titleCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
 
-        val moreAppsBtn = StudioTheme.label(activity, "More Apps  ↗", 17f, StudioTheme.CYAN, bold = true).apply {
+        val moreAppsBtn = StudioTheme.label(activity, "More Apps", 17f, StudioTheme.CYAN, bold = true).apply {
+            setLabelIcon(R.drawable.ic_arrow_outward, atEnd = true)
             gravity = Gravity.CENTER
             background = StudioTheme.surface(activity, StudioTheme.CARD_TOP, StudioTheme.CARD_BOT, StudioTheme.CARD_STROKE, 16)
             setPadding(StudioTheme.dp(activity, 20), 0, StudioTheme.dp(activity, 20), 0)
@@ -197,9 +198,10 @@ class UpdateDialogController(
                 ).apply { setPadding(0, StudioTheme.dp(activity, 4), 0, 0) },
             )
             permCard.addView(textCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            val allowBtn = pillButton(activity, "Open Settings  →", StudioTheme.YELLOW, StudioTheme.INK, enabled = true) {
+            val allowBtn = pillButton(activity, "Open Settings", StudioTheme.YELLOW, StudioTheme.INK, enabled = true) {
                 onRequestInstallPermission()
             }
+            allowBtn.setLabelIcon(R.drawable.ic_arrow_right, atEnd = true)
             permCard.addView(
                 allowBtn,
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, StudioTheme.dp(activity, 48)).apply {
@@ -312,6 +314,9 @@ class UpdateDialogController(
         )
     }
 
+    private fun disclosureIcon(expanded: Boolean) =
+        if (expanded) R.drawable.ic_expand_less else R.drawable.ic_expand_more
+
     private fun buildUnsupportedDisclosure(unsupported: List<AppUpdateStatus>): LinearLayout {
         val wrap = StudioTheme.column(activity)
         val divider = View(activity).apply { setBackgroundColor(StudioTheme.TOOL_STROKE) }
@@ -327,14 +332,7 @@ class UpdateDialogController(
             "$count apps need a newer Android version"
         }
 
-        val chevronView = StudioTheme.label(
-            activity,
-            if (unsupportedExpanded) "▴" else "▾",
-            18f,
-            StudioTheme.LAVENDER,
-            bold = true,
-        ).apply {
-            gravity = Gravity.CENTER
+        val chevronView = StudioTheme.icon(activity, disclosureIcon(unsupportedExpanded), StudioTheme.LAVENDER).apply {
             setPadding(StudioTheme.dp(activity, 12), 0, StudioTheme.dp(activity, 4), 0)
         }
 
@@ -374,7 +372,7 @@ class UpdateDialogController(
         StudioTheme.bindTouch(activity, headerRow, 12) {
             unsupportedExpanded = !unsupportedExpanded
             detailsCol.visibility = if (unsupportedExpanded) View.VISIBLE else View.GONE
-            chevronView.text = if (unsupportedExpanded) "▴" else "▾"
+            chevronView.setImageResource(disclosureIcon(unsupportedExpanded))
             headerRow.contentDescription = "$summaryText, ${if (unsupportedExpanded) "expanded" else "collapsed"}"
         }
 
@@ -461,7 +459,8 @@ class UpdateDialogController(
             is InstallProgress.Succeeded -> {
                 dismissibleProgressCard(
                     strokeColor = StudioTheme.GREEN,
-                    message = "✓  Installed ${progress.displayName} ${progress.version}",
+                    message = "Installed ${progress.displayName} ${progress.version}",
+                    icon = R.drawable.ic_check,
                     textColor = StudioTheme.GREEN,
                     textSizeSp = 17f,
                     bold = true,
@@ -564,7 +563,7 @@ class UpdateDialogController(
                     ""
                 }
                 val dateNote = if (latest.publishedDate.isNotEmpty()) "  ·  ${latest.publishedDate}" else ""
-                "$installedLabel  →  ${AppUpdateEngine.formatVersionLabel(latest.tagName)}$countNote$dateNote" to StudioTheme.YELLOW
+                "$installedLabel to ${AppUpdateEngine.formatVersionLabel(latest.tagName)}$countNote$dateNote" to StudioTheme.YELLOW
             }
 
             status.error != null -> "$installedLabel  ·  ${status.error}" to StudioTheme.ORANGE
@@ -615,11 +614,12 @@ class UpdateDialogController(
         } else if (status.isInstalled && status.latestRelease != null && status.error == null) {
             val badge = StudioTheme.label(
                 activity,
-                "✓  Up to date",
+                "Up to date",
                 15f,
                 StudioTheme.GREEN,
                 bold = true,
             ).apply {
+                setLabelIcon(R.drawable.ic_check)
                 setPadding(StudioTheme.dp(activity, 14), 0, StudioTheme.dp(activity, 6), 0)
             }
             topRow.addView(badge)
@@ -642,18 +642,10 @@ class UpdateDialogController(
             else -> emptyList()
         }
         if (notesToShow.isNotEmpty()) {
-            val defaultExpanded = status.hasUpdate
-            val isExpanded = expandedNotes[status.app.packageName] ?: defaultExpanded
-
-            val toggleLabel = when {
-                isExpanded && status.hasUpdate -> "Hide what's new  ▴"
-                isExpanded -> "Hide release notes  ▴"
-                status.hasUpdate -> "What's new (${notesToShow.size})  ▾"
-                else -> "View ${AppUpdateEngine.formatVersionLabel(notesToShow.first().tagName)} release notes  ▾"
-            }
-
-            val toggleView = StudioTheme.label(activity, toggleLabel, 14f, StudioTheme.LAVENDER, bold = true).apply {
-                setPadding(0, StudioTheme.dp(activity, 12), StudioTheme.dp(activity, 12), StudioTheme.dp(activity, 4))
+            val toggleView = StudioTheme.label(activity, "", 14f, StudioTheme.LAVENDER, bold = true).apply {
+                gravity = Gravity.CENTER_VERTICAL
+                minHeight = StudioTheme.dp(activity, 48)
+                setPadding(0, StudioTheme.dp(activity, 8), StudioTheme.dp(activity, 12), StudioTheme.dp(activity, 8))
             }
             val notesBox = StudioTheme.column(activity).apply {
                 background = StudioTheme.surface(
@@ -669,7 +661,6 @@ class UpdateDialogController(
                     StudioTheme.dp(activity, 18),
                     StudioTheme.dp(activity, 14),
                 )
-                visibility = if (isExpanded) View.VISIBLE else View.GONE
             }
             notesBox.addView(
                 StudioTheme.label(
@@ -680,19 +671,27 @@ class UpdateDialogController(
                 ).apply { setLineSpacing(StudioTheme.dp(activity, 4).toFloat(), 1.0f) },
             )
 
-            StudioTheme.bindTouch(activity, toggleView, 10) {
-                val nowExpanded = !(expandedNotes[status.app.packageName] ?: defaultExpanded)
-                expandedNotes[status.app.packageName] = nowExpanded
-                notesBox.visibility = if (nowExpanded) View.VISIBLE else View.GONE
+            fun renderNotes(expanded: Boolean) {
+                notesBox.visibility = if (expanded) View.VISIBLE else View.GONE
                 toggleView.text = when {
-                    nowExpanded && status.hasUpdate -> "Hide what's new  ▴"
-                    nowExpanded -> "Hide release notes  ▴"
-                    status.hasUpdate -> "What's new (${notesToShow.size})  ▾"
-                    else -> "View ${AppUpdateEngine.formatVersionLabel(notesToShow.first().tagName)} release notes  ▾"
+                    expanded && status.hasUpdate -> "Hide what's new"
+                    expanded -> "Hide release notes"
+                    status.hasUpdate -> "What's new (${notesToShow.size})"
+                    else -> "View ${AppUpdateEngine.formatVersionLabel(notesToShow.first().tagName)} release notes"
                 }
+                toggleView.setLabelIcon(disclosureIcon(expanded), atEnd = true)
+            }
+            renderNotes(expandedNotes[status.app.packageName] ?: status.hasUpdate)
+            StudioTheme.bindTouch(activity, toggleView, 10) {
+                val expanded = notesBox.visibility != View.VISIBLE
+                expandedNotes[status.app.packageName] = expanded
+                renderNotes(expanded)
             }
 
-            card.addView(toggleView)
+            card.addView(
+                toggleView,
+                LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT),
+            )
             card.addView(
                 notesBox,
                 LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT).apply {
@@ -710,14 +709,14 @@ class UpdateDialogController(
         textColor: Int,
         textSizeSp: Float,
         bold: Boolean,
+        icon: Int? = null,
     ): LinearLayout = progressCard(strokeColor).apply {
         val row = StudioTheme.row(activity)
         row.addView(
-            StudioTheme.label(activity, message, textSizeSp, textColor, bold = bold),
+            StudioTheme.label(activity, message, textSizeSp, textColor, bold = bold).apply { setLabelIcon(icon) },
             LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
         )
-        val dismissBtn = StudioTheme.label(activity, "✕", 16f, StudioTheme.MUTED, bold = true).apply {
-            gravity = Gravity.CENTER
+        val dismissBtn = StudioTheme.icon(activity, R.drawable.ic_close, StudioTheme.MUTED).apply {
             contentDescription = "Dismiss message"
             minimumWidth = StudioTheme.dp(activity, 44)
             minimumHeight = StudioTheme.dp(activity, 44)
@@ -859,7 +858,8 @@ class UpdateDialogController(
 
         if (selected) {
             header.addView(
-                StudioTheme.label(activity, "✓  Selected", 15f, accent, bold = true).apply {
+                StudioTheme.label(activity, "Selected", 15f, accent, bold = true).apply {
+                    setLabelIcon(R.drawable.ic_check)
                     setPadding(StudioTheme.dp(activity, 12), 0, 0, 0)
                 },
             )

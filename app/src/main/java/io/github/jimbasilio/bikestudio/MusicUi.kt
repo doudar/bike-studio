@@ -43,11 +43,7 @@ class MusicUi(
     private val trackText = StudioTheme.column(activity).apply { gravity = Gravity.CENTER_VERTICAL }
     private val play = transportButton(R.drawable.ic_music_play, "Play", player::toggle)
     private val next = transportButton(R.drawable.ic_music_next, "Next", player::next)
-    private val settings = StudioTheme.label(activity, "⋯", 25f, StudioTheme.WHITE, bold = true).apply {
-        gravity = Gravity.CENTER
-        contentDescription = "Music settings"
-        StudioTheme.bindTouch(activity, this, 14, ::showSheet)
-    }
+    private val settings = transportButton(R.drawable.ic_more_horizontal, "Music settings", ::showSheet)
     private var slotWidth = 0
 
     init {
@@ -102,15 +98,17 @@ class MusicUi(
         if (pill.layoutParams != null && pill.layoutParams.width != width) {
             pill.layoutParams = pill.layoutParams.apply { this.width = width }
         }
-        title.text = track?.title ?: if (preferred() == null) "🎵 Music" else "Music"
-        subtitle.text = preferred()?.let { "Open ${it.label}" } ?: "Choose an app"
+        val app = preferred()
+        title.text = track?.title ?: "Music"
+        title.setLabelIcon(if (track == null && app == null) R.drawable.ic_music_note else null)
+        subtitle.text = app?.let { "Open ${it.label}" } ?: "Choose an app"
         subtitle.visibility = if (track == null && slotWidth >= dp(160)) View.VISIBLE else View.GONE
         trackArea.contentDescription = if (track != null) "${track.title}, Music controls" else "Music. ${subtitle.text}"
-        thumb.visibility = if ((track != null || preferred() != null) &&
+        thumb.visibility = if ((track != null || app != null) &&
             slotWidth >= dp(if (track == null) 180 else 220)) View.VISIBLE else View.GONE
         if (track != null) setArt(thumb, track)
         else {
-            thumb.setImageDrawable(preferred()?.icon)
+            thumb.setImageDrawable(app?.icon)
         }
         // Reserve the same positions even if an app cannot skip, or a session is temporarily absent.
         play.visibility = if (slotWidth >= dp(154)) {
@@ -202,8 +200,10 @@ class MusicUi(
                     val row = StudioTheme.row(activity)
                     row.addView(StudioTheme.label(activity, label, 18f, StudioTheme.WHITE, bold = true, singleLine = true),
                         LinearLayout.LayoutParams(0, -2, 1f))
-                    row.addView(StudioTheme.label(activity, if (on) "✓  On" else "Off", 17f,
-                        if (on) StudioTheme.GREEN else StudioTheme.MUTED, bold = true))
+                    row.addView(StudioTheme.label(activity, if (on) "On" else "Off", 17f,
+                        if (on) StudioTheme.GREEN else StudioTheme.MUTED, bold = true).apply {
+                        if (on) setLabelIcon(R.drawable.ic_check)
+                    })
                     section.addView(row, LinearLayout.LayoutParams(-1, dp(40)))
                 }
                 section.addView(StudioTheme.label(activity,
@@ -545,10 +545,15 @@ class MusicUi(
                 }
                 val icon = ImageView(activity).apply { setImageDrawable(app.icon) }
                 row.addView(icon, LinearLayout.LayoutParams(dp(36), dp(36)).apply { rightMargin = dp(12) })
-                val label = if (app.packageName == prefs.preferredMusicPackage) "${app.label}  ✓" else app.label
-                row.addView(StudioTheme.label(activity, label, 18f, StudioTheme.WHITE, bold = true, singleLine = true),
-                    LinearLayout.LayoutParams(0, -2, 1f))
-                row.addView(StudioTheme.label(activity, "Open ↗", 16f, StudioTheme.LAVENDER, bold = true))
+                row.addView(StudioTheme.label(activity, app.label, 18f, StudioTheme.WHITE, bold = true, singleLine = true).apply {
+                    if (app.packageName == prefs.preferredMusicPackage) {
+                        setLabelIcon(R.drawable.ic_check)
+                        contentDescription = "${app.label}, selected"
+                    }
+                }, LinearLayout.LayoutParams(0, -2, 1f))
+                row.addView(StudioTheme.label(activity, "Open", 16f, StudioTheme.LAVENDER, bold = true).apply {
+                    setLabelIcon(R.drawable.ic_arrow_outward, atEnd = true)
+                })
                 StudioTheme.bindTouch(activity, row, 14) {
                     start(app, guided = false)
                 }

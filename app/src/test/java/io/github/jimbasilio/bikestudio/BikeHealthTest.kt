@@ -235,7 +235,7 @@ class BikeHealthTest {
             afferFreeVersion = null,
             storage = StorageStatus(920, 4096, StorageLevel.HEALTHY),
         )
-        assertEquals(GuardState.PROTECTED.badge, BikeHealth.topBarStatus(healthy).first)
+        assertEquals("Bike Status", BikeHealth.topBarStatus(healthy).first)
 
         // Flow 6b: simultaneous OTA PARTIAL + critical storage surfaces critical storage first
         val otaPlusCritical = healthy.copy(
@@ -248,7 +248,7 @@ class BikeHealthTest {
 
         // Missing ride app surfaces on top bar even when Home setup is PROTECTED
         val noRideApps = healthy.copy(openRideInstalled = false, grupettoInstalled = false)
-        assertEquals("●  Add a riding app", BikeHealth.topBarStatus(noRideApps).first)
+        assertEquals("Add a riding app", BikeHealth.topBarStatus(noRideApps).first)
 
         // Low storage outranks PARTIAL review-setup warning
         val otaPlusLow = healthy.copy(

@@ -45,6 +45,7 @@ class StudioActivity : Activity() {
     private var rootPage: LinearLayout? = null
     private var wallpapers: WallpaperPicker? = null
     private var resetDefaultsBtn: TextView? = null
+    private var activityResumed = false
     // The finish is known immediately, even while the saved scene is still decoding.
     private var glassLayer = HomeGlass(null)
     internal val glass: HomeGlass? get() = glassLayer.takeIf { wallpapers?.selected?.glass == true }
@@ -221,6 +222,7 @@ class StudioActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
+        activityResumed = true
         flywheel?.setAnimating(editState == EditState.None && wallpapers?.selected?.flywheel != false)
         if (!audioRegistered) {
             getSystemService(AudioManager::class.java)?.registerAudioDeviceCallback(audioWatch, null)
@@ -260,6 +262,7 @@ class StudioActivity : Activity() {
     }
 
     override fun onPause() {
+        activityResumed = false
         flywheel?.setAnimating(false)
         if (audioRegistered) {
             getSystemService(AudioManager::class.java)?.unregisterAudioDeviceCallback(audioWatch)
@@ -962,7 +965,7 @@ class StudioActivity : Activity() {
             val wheel = flywheel ?: FlywheelView(this).also { flywheel = it }
             (wheel.parent as? ViewGroup)?.removeView(wheel)
             wheel.setContentAlpha(if (glass != null) 0.72f else 1f)
-            wheel.setAnimating(!editing)
+            wheel.setAnimating(activityResumed && !editing)
             hero.addView(wheel, FrameLayout.LayoutParams(-1, -1))
         } else {
             flywheel?.setAnimating(false)

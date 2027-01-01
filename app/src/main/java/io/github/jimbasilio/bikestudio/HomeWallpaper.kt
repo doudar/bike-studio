@@ -67,21 +67,26 @@ internal class HomePhoto private constructor(
 
         // Single-slot process cache (bitmaps only, never holding View refs) avoids a Classic
         // flash on Activity recreation without keeping multiple full-size wallpapers in RAM.
-        @Volatile
+        private val cacheLock = Any()
+        private var cacheGeneration = 0L
         private var cached: CachedBitmaps? = null
 
         fun clearCache() {
-            cached = null
+            synchronized(cacheLock) {
+                cacheGeneration++
+                cached = null
+            }
         }
 
         fun fromCache(page: View, image: Int): HomePhoto? {
-            val hit = cached ?: return null
+            val hit = synchronized(cacheLock) { cached } ?: return null
             if (hit.resId != image || hit.full.isRecycled || hit.soft.isRecycled) return null
             return HomePhoto(page, hit.full, hit.soft)
         }
 
         fun load(page: View, image: Int): HomePhoto? {
             fromCache(page, image)?.let { return it }
+            val generation = synchronized(cacheLock) { cacheGeneration }
             return try {
                 val full = BitmapFactory.decodeResource(page.resources, image) ?: return null
                 // Repeated filtered halves average adjacent pixels before enlargement. This also
@@ -102,7 +107,11 @@ internal class HomePhoto private constructor(
                     true,
                 )
                 if (prev !== full && prev !== finalSoft) prev.recycle()
-                cached = CachedBitmaps(image, full, finalSoft)
+                synchronized(cacheLock) {
+                    if (cacheGeneration == generation) {
+                        cached = CachedBitmaps(image, full, finalSoft)
+                    }
+                }
                 HomePhoto(page, full, finalSoft)
             } catch (e: OutOfMemoryError) {
                 Log.w(TAG, "Out of memory decoding wallpaper $image", e)

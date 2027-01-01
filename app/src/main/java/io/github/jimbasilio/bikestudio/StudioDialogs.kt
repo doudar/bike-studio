@@ -141,12 +141,13 @@ object StudioDialogs {
     }
 
     fun showAllApps(
-        activity: Activity,
+        activity: StudioActivity,
         apps: List<InstalledApp>,
         onLaunch: (InstalledApp) -> Unit,
         onLongPress: (InstalledApp) -> Unit = {},
         onGetApps: () -> Unit = {},
     ): AllAppsHandle {
+        val glass = activity.glass
         val ordered = AppCatalog.allAppsOrdered(apps)
         val animate = areAnimationsEnabled(activity)
         val density = activity.resources.displayMetrics.density
@@ -176,7 +177,7 @@ object StudioDialogs {
         overlay.addView(scrim, FrameLayout.LayoutParams(-1, -1))
 
         val modal = StudioTheme.column(activity).apply {
-            background = StudioTheme.surface(
+            background = glass?.card(this, 26) ?: StudioTheme.surface(
                 activity,
                 StudioTheme.MODAL_BG,
                 StudioTheme.BG_BOT,
@@ -239,7 +240,7 @@ object StudioDialogs {
         val titleCol = StudioTheme.column(activity)
         titleCol.addView(StudioTheme.label(activity, "All Apps", 30f, StudioTheme.WHITE, bold = true))
         titleCol.addView(
-            StudioTheme.label(activity, "Tap to open  ·  Press and hold for options", 17f, StudioTheme.MUTED).apply {
+            StudioTheme.label(activity, "Tap to open  ·  Press and hold for options", 17f, if (glass == null) StudioTheme.MUTED else StudioTheme.WHITE).apply {
                 setPadding(0, StudioTheme.dp(activity, 4), 0, 0)
             },
         )
@@ -248,7 +249,8 @@ object StudioDialogs {
         val getAppsBtn = StudioTheme.label(activity, "Get Apps", 17f, StudioTheme.CYAN, bold = true).apply {
             setLabelIcon(R.drawable.ic_add)
             gravity = Gravity.CENTER
-            background = StudioTheme.surface(activity, StudioTheme.CARD_TOP, StudioTheme.CARD_BOT, StudioTheme.CARD_STROKE, 16)
+            background = if (glass != null) StudioTheme.glassTool(activity, 16)
+            else StudioTheme.surface(activity, StudioTheme.CARD_TOP, StudioTheme.CARD_BOT, StudioTheme.CARD_STROKE, 16)
             setPadding(StudioTheme.dp(activity, 20), 0, StudioTheme.dp(activity, 20), 0)
         }
         StudioTheme.bindTouch(activity, getAppsBtn, 16) {
@@ -310,7 +312,8 @@ object StudioDialogs {
                     val app = chunk[colIdx]
                     val tile = StudioTheme.column(activity).apply {
                         gravity = Gravity.CENTER
-                        background = StudioTheme.surface(
+                        background = if (glass != null) StudioTheme.surface(activity, 0x22ffffff, 0x66100c15, 0x70ffffff, 18)
+                        else StudioTheme.surface(
                             activity,
                             StudioTheme.CARD_TOP,
                             StudioTheme.CARD_BOT,
@@ -326,7 +329,7 @@ object StudioDialogs {
                     }
 
                     tile.addView(
-                        appIcon(activity, app, 14),
+                        appIcon(activity, app, 14).apply { if (glass != null) StudioTheme.frameIcon(this) },
                         LinearLayout.LayoutParams(iconSizePx, iconSizePx).apply {
                             bottomMargin = StudioTheme.dp(activity, 10)
                         },

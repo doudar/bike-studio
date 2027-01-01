@@ -7,6 +7,10 @@
 - **Companion app minimum Android versions:** **Grupetto** requires Android 5+ (`minSdk 21`), **OpenPelo** supports Android 7+, **AfferFree** requires Android 8+ (`minSdk 26`), **Obtainium** requires Android 8+ (`minSdk 26`), and **OpenRide** requires Android 10+ (`minSdk 29`).
 - **Have a Gen 2, Gen 3, Android 7-8, or Android 13 tablet?** If you try Bike Studio on one of those models, please [open a quick GitHub Issue](https://github.com/jimbasilio/bike-studio/issues) with your tablet model and Android version (shown by `./scripts/bikestudio-ctl doctor`) so we can expand the verified hardware list.
 
+## Home appearance
+
+The four landscape images were generated with OpenAI for [Ride Launcher](https://github.com/doudar/RideLauncher). Bike Studio bundles them as WebP resources so the picker works offline. Glass tiles share a filtered copy of the selected wallpaper aligned to the same crop as Home. The launcher reads icons from the installed apps. It needs no screen capture or extra permissions for these effects.
+
 ## Broadcast Protocols & Sensor Architecture
 
 - **Grupetto** broadcasts the bike's power, cadence and speed to Zwift, Garmin, Wahoo and compatible smartwatches over Bluetooth (FTMS and power meter), DirCon over Wi-Fi, and ANT+ on tablets that support it. On Bike+, it also accepts resistance and target-power commands from apps such as Zwift.

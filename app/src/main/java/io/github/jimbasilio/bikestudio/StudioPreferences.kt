@@ -99,6 +99,21 @@ data class HomeConfig(
 class StudioPreferences(context: Context) {
     private val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
+    internal var homeAppearance: HomeAppearance
+        get() = HomeAppearance(
+            wallpaper = HomeWallpaper.fromId(prefs.getString(KEY_HOME_WALLPAPER, null)),
+            glassOverride = if (prefs.contains(KEY_HOME_GLASS)) prefs.getBoolean(KEY_HOME_GLASS, false) else null,
+            flywheel = prefs.getBoolean(KEY_HOME_FLYWHEEL, true),
+        )
+        set(value) {
+            val edit = prefs.edit()
+                .putString(KEY_HOME_WALLPAPER, value.wallpaper.id)
+                .putBoolean(KEY_HOME_FLYWHEEL, value.flywheel)
+            if (value.glassOverride == null) edit.remove(KEY_HOME_GLASS)
+            else edit.putBoolean(KEY_HOME_GLASS, value.glassOverride)
+            edit.apply()
+        }
+
     var preferredMusicPackage: String?
         get() = prefs.getString("preferred_music_package", null)
         set(value) = prefs.edit().putString("preferred_music_package", value).apply()
@@ -309,6 +324,9 @@ class StudioPreferences(context: Context) {
         private const val KEY_PRIMARY_HERO_PACKAGE = "primary_hero_package"
         private const val KEY_ONBOARDING_DONE = "onboarding_done"
         private const val KEY_HOME_LAYOUT = "home_layout"
+        private const val KEY_HOME_WALLPAPER = "home_wallpaper"
+        private const val KEY_HOME_GLASS = "home_glass"
+        private const val KEY_HOME_FLYWHEEL = "home_flywheel"
         private const val KEY_HOME_SLOTS = "home_slots"
         private const val KEY_PINNED_APPS = "pinned_packages"
         private const val KEY_LAST_START_MS = "last_start_ms"

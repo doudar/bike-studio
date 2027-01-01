@@ -69,6 +69,15 @@ object StudioTheme {
     fun dp(ctx: Context, value: Int): Int =
         Math.round(value * ctx.resources.displayMetrics.density)
 
+    fun glassTool(ctx: Context, radiusDp: Int, stroke: Int = 0x65ffffff) =
+        surface(ctx, 0x93312b35.toInt(), 0xab110e18.toInt(), stroke, radiusDp)
+
+    fun frameIcon(icon: ImageView) {
+        icon.background = surface(icon.context, 0x42ffffff, 0x12ffffff, 0x70ffffff, 13)
+        val pad = dp(icon.context, 5)
+        icon.setPadding(pad, pad, pad, pad)
+    }
+
     fun surface(
         ctx: Context,
         top: Int,

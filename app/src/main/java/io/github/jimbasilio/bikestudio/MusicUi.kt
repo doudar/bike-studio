@@ -88,6 +88,12 @@ class MusicUi(
     /** Call after the installed app list changes. */
     fun appsChanged() = render()
 
+    internal fun setGlass(enabled: Boolean) {
+        pill.background = if (enabled) StudioTheme.glassTool(activity, 14)
+        else StudioTheme.surface(activity, StudioTheme.TOOL_TOP, StudioTheme.TOOL_BOT, StudioTheme.TOOL_STROKE, 14)
+        subtitle.setTextColor(if (enabled) StudioTheme.WHITE else StudioTheme.MUTED)
+    }
+
     private fun dp(value: Int) = StudioTheme.dp(activity, value)
     private fun preferred() = apps().firstOrNull { it.packageName == prefs.preferredMusicPackage }
     private fun source() = apps().firstOrNull { it.packageName == player.track?.packageName }

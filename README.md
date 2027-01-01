@@ -13,6 +13,7 @@ Take free classes. Watch Netflix with your numbers on screen. Play your own musi
 - **Free classes.** Tap **Take a Class** to open [OpenRide](https://github.com/digitalducktape/OpenRide): free cycling classes, your live numbers, games you play by pedaling, and a history of every ride.
 - **Your shows.** Start a ride, then open Netflix. Your numbers float on top.
 - **Your music.** Start a song on the home screen, and it's still there when you ride.
+- **Make Home yours** with [four scenic wallpapers, glass or solid tiles, and an optional spinning wheel](docs/USING.md#make-the-home-screen-yours).
 - **Updates on the bike.** New versions of Bike Studio and OpenRide install from the **Updates** button. No computer needed.
 
 ## Set it up

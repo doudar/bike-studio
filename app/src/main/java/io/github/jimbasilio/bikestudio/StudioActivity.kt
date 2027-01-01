@@ -42,6 +42,11 @@ class StudioActivity : Activity() {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     private var rootPage: LinearLayout? = null
+    private var wallpapers: WallpaperPicker? = null
+    internal var glass: HomeGlass? = null
+        private set
+    // Larger display scales leave less room above the riding overlay. Keep its clearance intact.
+    private val compactHome get() = resources.configuration.screenHeightDp < 600
     private var headerSlot: FrameLayout? = null
     private var normalHeader: LinearLayout? = null
     private var editHeader: LinearLayout? = null
@@ -213,7 +218,7 @@ class StudioActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        flywheel?.setAnimating(true)
+        flywheel?.setAnimating(editState == EditState.None)
         if (!audioRegistered) {
             getSystemService(AudioManager::class.java)?.registerAudioDeviceCallback(audioWatch, null)
             audioRegistered = true
@@ -265,6 +270,7 @@ class StudioActivity : Activity() {
     }
 
     override fun onDestroy() {
+        wallpapers?.close()
         musicUi?.close()
         mainHandler.removeCallbacks(hideUndoRunnable)
         if (installReceiverRegistered) {
@@ -295,11 +301,12 @@ class StudioActivity : Activity() {
     }
 
     private fun buildMainLayout() {
+        val side = StudioTheme.dp(this, if (compactHome) 24 else 52)
         val page = StudioTheme.column(this).apply {
             setPadding(
-                StudioTheme.dp(this@StudioActivity, 52),
-                StudioTheme.dp(this@StudioActivity, 26),
-                StudioTheme.dp(this@StudioActivity, 52),
+                side,
+                StudioTheme.dp(this@StudioActivity, if (compactHome) 14 else 26),
+                side,
                 StudioTheme.dp(this@StudioActivity, StudioTheme.BOTTOM_HUD_CLEARANCE_DP),
             )
             background = GradientDrawable(
@@ -361,8 +368,8 @@ class StudioActivity : Activity() {
             setTextColor(StudioTheme.MUTED)
             textSize = 19f
             gravity = Gravity.CENTER_VERTICAL
-            format12Hour = "EEE, MMM d  ·  h:mm a"
-            format24Hour = "EEE, MMM d  ·  HH:mm"
+            format12Hour = if (compactHome) "h:mm a" else "EEE, MMM d  ·  h:mm a"
+            format24Hour = if (compactHome) "HH:mm" else "EEE, MMM d  ·  HH:mm"
         }
         header.addView(clock, LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, StudioTheme.dp(this, 56)))
         normalHeader = header
@@ -398,8 +405,8 @@ class StudioActivity : Activity() {
         page.addView(
             grid,
             LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f).apply {
-                topMargin = StudioTheme.dp(this@StudioActivity, 18)
-                bottomMargin = StudioTheme.dp(this@StudioActivity, 18)
+                topMargin = StudioTheme.dp(this@StudioActivity, if (compactHome) 10 else 18)
+                bottomMargin = topMargin
             },
         )
 
@@ -487,9 +494,8 @@ class StudioActivity : Activity() {
         )
         footer.addView(View(this), LinearLayout.LayoutParams(0, 1, 1f))
 
-        footer.addView(footerTool("Customize", subtle = true) {
-            enterCustomize()
-        })
+        val customize = footerTool("Customize", subtle = true) { enterCustomize() }
+        footer.addView(customize)
         normalFooter = footer
 
         val editFtr = StudioTheme.row(this).apply { visibility = View.GONE }
@@ -503,6 +509,23 @@ class StudioActivity : Activity() {
         page.addView(ftrSlot)
 
         setContentView(page)
+        val classic = page.background
+        val classicHeadphones = headphonesPill?.background
+        val classicCustomize = customize.background
+        wallpapers = WallpaperPicker(page) { appearance, image ->
+            glass = if (appearance.glass) HomeGlass(image) else null
+            page.background = image?.wallpaper() ?: classic
+            brand.setTextColor(if (image != null) StudioTheme.WHITE else StudioTheme.LAVENDER)
+            clock.setTextColor(if (image != null) StudioTheme.WHITE else StudioTheme.MUTED)
+            verLabel.setTextColor(if (image != null) StudioTheme.WHITE else StudioTheme.VERSION_LABEL)
+            customize.setTextColor(homeText(StudioTheme.MUTED))
+            customize.background = if (appearance.glass) StudioTheme.glassTool(this, 14) else classicCustomize
+            headphonesPill?.background = if (appearance.glass) StudioTheme.glassTool(this, 14) else classicHeadphones
+            musicUi?.setGlass(appearance.glass)
+            renderUpdatesUi()
+            healthReport?.let { renderHome(it) }
+        }
+        wallpapers?.select(prefs.homeAppearance)
     }
 
     private fun refreshState() {
@@ -519,13 +542,17 @@ class StudioActivity : Activity() {
         musicUi?.appsChanged()
         val report = BikeHealth.inspect(this, prefs)
         healthReport = report
+        renderHome(report)
+    }
 
+    private fun renderHome(report: BikeHealthReport) {
         val (pillText, pillAccent) = BikeHealth.topBarStatus(report)
         healthPill?.apply {
             text = pillText
             setTextColor(pillAccent)
             setLabelIcon(R.drawable.ic_status_dot)
-            background = StudioTheme.surface(
+            background = if (glass != null) StudioTheme.glassTool(this@StudioActivity, 14, pillAccent)
+            else StudioTheme.surface(
                 this@StudioActivity,
                 StudioTheme.TOOL_TOP,
                 StudioTheme.TOOL_BOT,
@@ -552,8 +579,14 @@ class StudioActivity : Activity() {
 
     private fun exitCustomize(save: Boolean) {
         if (save) {
-            prefs.primaryHeroPackage = draftHeroPackage
-            draftConfig?.let { prefs.saveHomeConfig(it) }
+            // Picking a wallpaper alone must leave automatically selected favorites automatic.
+            if (draftHeroPackage != prefs.primaryHeroPackage || draftConfig != currentHomeConfig()) {
+                prefs.primaryHeroPackage = draftHeroPackage
+                draftConfig?.let { prefs.saveHomeConfig(it) }
+            }
+            wallpapers?.let { prefs.homeAppearance = it.selected }
+        } else {
+            wallpapers?.select(prefs.homeAppearance)
         }
         draftConfig = null
         draftHeroPackage = null
@@ -564,7 +597,6 @@ class StudioActivity : Activity() {
         normalFooter?.visibility = View.VISIBLE
         editFooter?.visibility = View.GONE
         heroContainer?.alpha = 1f
-        heroContainer?.background = StudioTheme.surface(this, StudioTheme.HERO_TOP, StudioTheme.HERO_BOT, StudioTheme.PURPLE, 30)
         healthReport?.let { rebuildHero(it) }
         rebuildShelf()
     }
@@ -582,7 +614,7 @@ class StudioActivity : Activity() {
         rebuildEditHeader(config)
         healthReport?.let { rebuildHero(it, editing = true) }
         rebuildEditShelf(config)
-        rebuildEditFooter(config)
+        rebuildEditFooter()
     }
 
     private fun rebuildEditHeader(config: HomeConfig) {
@@ -594,9 +626,9 @@ class StudioActivity : Activity() {
         titleCol.addView(
             StudioTheme.label(
                 this,
-                "Tap the main card or any tile to change it, or pick 3 apps / 5 apps.",
+                getString(R.string.home_customize_hint),
                 14f,
-                StudioTheme.MUTED,
+                if (wallpapers?.selected?.wallpaper == HomeWallpaper.CLASSIC) StudioTheme.MUTED else StudioTheme.WHITE,
                 singleLine = true,
             ),
         )
@@ -699,7 +731,7 @@ class StudioActivity : Activity() {
         if (app == null) {
             val emptyCard = StudioTheme.column(this).apply {
                 gravity = Gravity.CENTER
-                background = StudioTheme.dashedSurface(
+                background = glass?.card(this, 24) ?: StudioTheme.dashedSurface(
                     this@StudioActivity,
                     StudioTheme.TOOL_TOP,
                     StudioTheme.TOOL_BOT,
@@ -707,11 +739,11 @@ class StudioActivity : Activity() {
                     24,
                     strokeDp = 2,
                 )
-                addView(addAppLabel(if (large) 20f else 18f, StudioTheme.LAVENDER))
+                addView(addAppLabel(if (large) 20f else 18f, homeText(StudioTheme.LAVENDER)))
             }
             wrapper.addView(emptyCard, FrameLayout.LayoutParams(-1, -1))
         } else {
-            val content = buildAppTileVisual(app, large, StudioTheme.CARD_STROKE, 1, selectedTint = false)
+            val content = buildAppTileVisual(app, large)
             wrapper.addView(content, FrameLayout.LayoutParams(-1, -1))
 
             val badge = StudioTheme.icon(this, R.drawable.ic_edit, StudioTheme.LAVENDER).apply {
@@ -734,14 +766,11 @@ class StudioActivity : Activity() {
         return wrapper
     }
 
-    private fun rebuildEditFooter(config: HomeConfig) {
+    private fun rebuildEditFooter() {
         val bar = editFooter ?: return
         bar.removeAllViews()
 
-        bar.addView(
-            StudioTheme.label(this, "Tap any card to change it.  All Apps stays bottom-right.", 15f, StudioTheme.MUTED),
-            LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f),
-        )
+        wallpapers?.addTo(bar)
         bar.addView(footerTool("Reset to defaults", subtle = true) {
             draftHeroPackage = null
             val autoHero = activeHeroPackage(null)
@@ -749,6 +778,7 @@ class StudioActivity : Activity() {
                 AppCatalog.defaultPinned(installedApps, heroPackage = autoHero),
                 HomeLayout.THREE_APPS,
             )
+            wallpapers?.select(HomeAppearance())
             renderCustomizeUi(animate = true)
         })
     }
@@ -890,11 +920,9 @@ class StudioActivity : Activity() {
         heroSelected: Boolean = false,
     ) {
         val hero = heroContainer ?: return
-        val existingWheel = flywheel ?: FlywheelView(this).also { flywheel = it }
-        (existingWheel.parent as? FrameLayout)?.removeView(existingWheel)
         hero.removeAllViews()
         hero.alpha = if (editing && !heroSelected) 0.92f else 1f
-        hero.background = StudioTheme.surface(
+        hero.background = glass?.card(hero, 30, clear = true) ?: StudioTheme.surface(
             this,
             StudioTheme.HERO_TOP,
             StudioTheme.HERO_BOT,
@@ -902,16 +930,20 @@ class StudioActivity : Activity() {
             30,
             strokeDp = if (heroSelected) 2 else 1,
         )
-        existingWheel.setAnimating(!editing)
-        hero.addView(existingWheel, FrameLayout.LayoutParams(-1, -1))
+        if (wallpapers?.selected?.flywheel != false) {
+            val wheel = flywheel ?: FlywheelView(this).also { flywheel = it }
+            wheel.alpha = if (glass != null) 0.72f else 1f
+            wheel.setAnimating(!editing)
+            hero.addView(wheel, FrameLayout.LayoutParams(-1, -1))
+        }
 
         val content = StudioTheme.column(this).apply {
             gravity = Gravity.BOTTOM
             setPadding(
-                StudioTheme.dp(this@StudioActivity, 36),
-                StudioTheme.dp(this@StudioActivity, 30),
-                StudioTheme.dp(this@StudioActivity, 36),
-                StudioTheme.dp(this@StudioActivity, 34),
+                StudioTheme.dp(this@StudioActivity, if (compactHome) 24 else 36),
+                StudioTheme.dp(this@StudioActivity, if (compactHome) 12 else 30),
+                StudioTheme.dp(this@StudioActivity, if (compactHome) 24 else 36),
+                StudioTheme.dp(this@StudioActivity, if (compactHome) 16 else 34),
             )
         }
 
@@ -928,13 +960,20 @@ class StudioActivity : Activity() {
                 }
                 if (iconDrawable != null) {
                     headingRow.addView(
-                        ImageView(this).apply { setImageDrawable(iconDrawable) },
+                        ImageView(this).apply {
+                            setImageDrawable(iconDrawable)
+                            if (glass != null) StudioTheme.frameIcon(this)
+                        },
                         LinearLayout.LayoutParams(StudioTheme.dp(this, 50), StudioTheme.dp(this, 50)).apply {
                             rightMargin = StudioTheme.dp(this@StudioActivity, 14)
                         },
                     )
                 }
-                val titleSize = if (app.label.length > 11) 52f else 62f
+                val titleSize = when {
+                    compactHome -> 38f
+                    app.label.length > 11 -> 52f
+                    else -> 62f
+                }
                 headingRow.addView(StudioTheme.label(this, app.label, titleSize, StudioTheme.WHITE, bold = true, singleLine = true))
                 if (resolution.isOpenRideBeta) {
                     val betaBadge = StudioTheme.label(this, "BETA", 15f, StudioTheme.LAVENDER, bold = true).apply {
@@ -963,10 +1002,10 @@ class StudioActivity : Activity() {
                     )
                 }
                 content.addView(headingRow)
-                content.addView(StudioTheme.label(this, resolution.subtitle, 22f, StudioTheme.SUBTITLE))
+                content.addView(StudioTheme.label(this, resolution.subtitle, if (compactHome) 17f else 22f, homeText(StudioTheme.SUBTITLE)))
 
                 val actions = StudioTheme.row(this).apply {
-                    setPadding(0, StudioTheme.dp(this@StudioActivity, 26), 0, 0)
+                    setPadding(0, StudioTheme.dp(this@StudioActivity, if (compactHome) 10 else 26), 0, 0)
                 }
                 val cta = StudioTheme.label(this, resolution.ctaLabel, 21f, StudioTheme.INK, bold = true).apply {
                     setLabelIcon(R.drawable.ic_arrow_right, atEnd = true)
@@ -977,19 +1016,19 @@ class StudioActivity : Activity() {
                 }
                 actions.addView(
                     cta,
-                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, StudioTheme.dp(this, 60)),
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, StudioTheme.dp(this, if (compactHome) 48 else 60)),
                 )
                 content.addView(actions)
             }
 
             is HeroResolution.ChoosePrimary -> {
-                headingRow.addView(StudioTheme.label(this, "Choose main card", 48f, StudioTheme.WHITE, bold = true))
+                headingRow.addView(StudioTheme.label(this, "Choose main card", if (compactHome) 34f else 48f, StudioTheme.WHITE, bold = true))
                 content.addView(headingRow)
                 content.addView(
-                    StudioTheme.label(this, "Pick your go-to riding or streaming app for this spot.", 21f, StudioTheme.SUBTITLE),
+                    StudioTheme.label(this, "Pick your go-to riding or streaming app for this spot.", if (compactHome) 16f else 21f, homeText(StudioTheme.SUBTITLE)),
                 )
                 val actions = StudioTheme.row(this).apply {
-                    setPadding(0, StudioTheme.dp(this@StudioActivity, 26), 0, 0)
+                    setPadding(0, StudioTheme.dp(this@StudioActivity, if (compactHome) 10 else 26), 0, 0)
                 }
                 val cta = StudioTheme.label(this, "Choose App", 21f, StudioTheme.INK, bold = true).apply {
                     setLabelIcon(R.drawable.ic_arrow_right, atEnd = true)
@@ -1000,7 +1039,7 @@ class StudioActivity : Activity() {
                 }
                 actions.addView(
                     cta,
-                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, StudioTheme.dp(this, 60)),
+                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, StudioTheme.dp(this, if (compactHome) 48 else 60)),
                 )
                 content.addView(actions)
             }
@@ -1109,85 +1148,63 @@ class StudioActivity : Activity() {
         }
     }
 
-    private fun buildAppTileVisual(
-        app: InstalledApp,
+    private fun homeText(classicColor: Int) = if (glass == null) classicColor else StudioTheme.WHITE
+
+    private fun buildAppTileVisual(app: InstalledApp, large: Boolean): LinearLayout =
+        shelfCard(
+            large, app.label, app.subtitle, app.accentColor,
+            app.icon?.let { ImageView(this).apply { setImageDrawable(it) } },
+        )
+
+    /** Favorites and All Apps use the same glass, icon sizes and label spacing in both layouts. */
+    private fun shelfCard(
         large: Boolean,
-        strokeColor: Int = StudioTheme.CARD_STROKE,
-        strokeDp: Int = 1,
-        selectedTint: Boolean = false,
+        title: String,
+        subtitle: String?,
+        titleColor: Int,
+        icon: ImageView?,
+        allApps: Boolean = false,
     ): LinearLayout {
-        val topBg = if (selectedTint) StudioTheme.HERO_TOP else StudioTheme.CARD_TOP
-        if (large) {
-            val tile = StudioTheme.column(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                background = StudioTheme.surface(
-                    this@StudioActivity,
-                    topBg,
-                    StudioTheme.CARD_BOT,
-                    strokeColor,
-                    24,
-                    strokeDp = strokeDp,
-                )
-                setPadding(
-                    StudioTheme.dp(this@StudioActivity, 26),
-                    StudioTheme.dp(this@StudioActivity, 20),
-                    StudioTheme.dp(this@StudioActivity, 24),
-                    StudioTheme.dp(this@StudioActivity, 20),
-                )
-            }
-            if (app.icon != null) {
-                val iv = ImageView(this).apply { setImageDrawable(app.icon) }
-                tile.addView(
-                    iv,
-                    LinearLayout.LayoutParams(StudioTheme.dp(this, 54), StudioTheme.dp(this, 54)).apply {
-                        bottomMargin = StudioTheme.dp(this@StudioActivity, 14)
-                    },
-                )
-            }
-            tile.addView(StudioTheme.label(this, app.label, 24f, app.accentColor, bold = true, singleLine = true))
-            app.subtitle?.let { sub ->
-                tile.addView(
-                    StudioTheme.label(this, sub, 15f, StudioTheme.MUTED, singleLine = true).apply {
-                        setPadding(0, StudioTheme.dp(this@StudioActivity, 2), 0, 0)
-                    },
-                )
-            }
-            return tile
+        fun dp(value: Int) = StudioTheme.dp(this, value)
+        val vertical = large && !compactHome
+        val tile = if (vertical) StudioTheme.column(this) else StudioTheme.row(this)
+        tile.gravity = Gravity.CENTER_VERTICAL
+        tile.background = glass?.card(tile, 24) ?: StudioTheme.surface(
+            this,
+            if (allApps) StudioTheme.TOOL_TOP else StudioTheme.CARD_TOP,
+            StudioTheme.CARD_BOT,
+            if (allApps) StudioTheme.TOOL_STROKE else StudioTheme.CARD_STROKE,
+            24,
+        )
+        val editing = editState != EditState.None
+        when {
+            vertical -> tile.setPadding(dp(26), dp(20), dp(24), dp(20))
+            compactHome -> tile.setPadding(dp(10), dp(4), dp(if (editing) 42 else 10), dp(4))
+            else -> tile.setPadding(dp(20), dp(12), dp(if (editing) 42 else 16), dp(12))
         }
 
-        val tile = StudioTheme.row(this).apply {
-            gravity = Gravity.CENTER_VERTICAL
-            background = StudioTheme.surface(
-                this@StudioActivity,
-                topBg,
-                StudioTheme.CARD_BOT,
-                strokeColor,
-                24,
-                strokeDp = strokeDp,
-            )
-            setPadding(
-                StudioTheme.dp(this@StudioActivity, 20),
-                StudioTheme.dp(this@StudioActivity, 12),
-                StudioTheme.dp(this@StudioActivity, 16),
-                StudioTheme.dp(this@StudioActivity, 12),
-            )
+        if (icon != null) {
+            if (glass != null) StudioTheme.frameIcon(icon)
+            val size = dp(if (vertical) 54 else if (compactHome) 36 else 44)
+            val width = if (vertical && allApps && glass == null) LinearLayout.LayoutParams.WRAP_CONTENT else size
+            tile.addView(icon, LinearLayout.LayoutParams(width, size).apply {
+                if (vertical) bottomMargin = dp(14) else rightMargin = dp(if (compactHome) 8 else 14)
+            })
         }
-        if (app.icon != null) {
-            val iv = ImageView(this).apply { setImageDrawable(app.icon) }
-            tile.addView(
-                iv,
-                LinearLayout.LayoutParams(StudioTheme.dp(this, 44), StudioTheme.dp(this, 44)).apply {
-                    rightMargin = StudioTheme.dp(this@StudioActivity, 14)
+        val labels = if (vertical) tile else StudioTheme.column(this).also {
+            tile.addView(it, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
+        }
+        val titleSize = if (vertical) 24f else if (compactHome) 16f else 21f
+        labels.addView(
+            StudioTheme.label(this, title, titleSize, homeText(titleColor), bold = true, singleLine = true),
+        )
+        if (subtitle != null) {
+            labels.addView(
+                StudioTheme.label(this, subtitle, if (vertical) 15f else 13f, homeText(StudioTheme.MUTED), singleLine = true).apply {
+                    if (vertical) setPadding(0, dp(2), 0, 0)
                 },
             )
         }
-        val textCol = StudioTheme.column(this).apply {
-            addView(StudioTheme.label(this@StudioActivity, app.label, 21f, app.accentColor, bold = true, singleLine = true))
-            app.subtitle?.let { sub ->
-                addView(StudioTheme.label(this@StudioActivity, sub, 13f, StudioTheme.MUTED, singleLine = true))
-            }
-        }
-        tile.addView(textCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
         return tile
     }
 
@@ -1216,7 +1233,7 @@ class StudioActivity : Activity() {
     private fun emptyHomeSlotTile(slotIdx: Int, large: Boolean): LinearLayout =
         StudioTheme.column(this).apply {
             gravity = Gravity.CENTER
-            background = StudioTheme.dashedSurface(
+            background = glass?.card(this, 24) ?: StudioTheme.dashedSurface(
                 this@StudioActivity,
                 StudioTheme.TOOL_TOP,
                 StudioTheme.TOOL_BOT,
@@ -1224,7 +1241,7 @@ class StudioActivity : Activity() {
                 24,
                 strokeDp = 1,
             )
-            addView(addAppLabel(if (large) 19f else 17f, StudioTheme.MUTED))
+            addView(addAppLabel(if (large) 19f else 17f, homeText(StudioTheme.MUTED)))
             StudioTheme.bindTouch(this@StudioActivity, this, 24) {
                 openSlotPickerForHome(currentApp = null, slotIdx = slotIdx)
             }
@@ -1369,71 +1386,18 @@ class StudioActivity : Activity() {
     }
 
     private fun allAppsTile(large: Boolean, lockedForEdit: Boolean = false): View {
-        val inner: LinearLayout = if (large) {
-            StudioTheme.column(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                background = StudioTheme.surface(
-                    this@StudioActivity,
-                    StudioTheme.TOOL_TOP,
-                    StudioTheme.CARD_BOT,
-                    StudioTheme.TOOL_STROKE,
-                    24,
-                )
-                setPadding(
-                    StudioTheme.dp(this@StudioActivity, 26),
-                    StudioTheme.dp(this@StudioActivity, 20),
-                    StudioTheme.dp(this@StudioActivity, 24),
-                    StudioTheme.dp(this@StudioActivity, 20),
-                )
-                addView(
-                    StudioTheme.icon(this@StudioActivity, R.drawable.ic_grid, StudioTheme.MUTED),
-                    LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, StudioTheme.dp(this@StudioActivity, 54)).apply {
-                        bottomMargin = StudioTheme.dp(this@StudioActivity, 14)
-                    },
-                )
-                addView(StudioTheme.label(this@StudioActivity, "All Apps", 24f, StudioTheme.SUBTITLE, bold = true, singleLine = true))
-                addView(
-                    StudioTheme.label(this@StudioActivity, "${installedApps.size} installed", 15f, StudioTheme.MUTED, singleLine = true).apply {
-                        setPadding(0, StudioTheme.dp(this@StudioActivity, 2), 0, 0)
-                    },
-                )
-            }
-        } else {
-            StudioTheme.row(this).apply {
-                gravity = Gravity.CENTER_VERTICAL
-                background = StudioTheme.surface(
-                    this@StudioActivity,
-                    StudioTheme.TOOL_TOP,
-                    StudioTheme.CARD_BOT,
-                    StudioTheme.TOOL_STROKE,
-                    24,
-                )
-                setPadding(
-                    StudioTheme.dp(this@StudioActivity, 20),
-                    StudioTheme.dp(this@StudioActivity, 12),
-                    StudioTheme.dp(this@StudioActivity, 16),
-                    StudioTheme.dp(this@StudioActivity, 12),
-                )
-                addView(
-                    StudioTheme.icon(this@StudioActivity, R.drawable.ic_grid, StudioTheme.MUTED),
-                    LinearLayout.LayoutParams(StudioTheme.dp(this@StudioActivity, 44), StudioTheme.dp(this@StudioActivity, 44)).apply {
-                        rightMargin = StudioTheme.dp(this@StudioActivity, 14)
-                    },
-                )
-                val textCol = StudioTheme.column(this@StudioActivity).apply {
-                    addView(StudioTheme.label(this@StudioActivity, "All Apps", 21f, StudioTheme.SUBTITLE, bold = true, singleLine = true))
-                    addView(StudioTheme.label(this@StudioActivity, "${installedApps.size} installed", 13f, StudioTheme.MUTED, singleLine = true))
-                }
-                addView(textCol, LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f))
-            }
-        }
+        val inner = shelfCard(
+            large, "All Apps", "${installedApps.size} installed", StudioTheme.SUBTITLE,
+            StudioTheme.icon(this, R.drawable.ic_grid, homeText(StudioTheme.MUTED)),
+            allApps = true,
+        )
 
         if (!lockedForEdit) {
             StudioTheme.bindTouch(this, inner, 24, ::openAllApps)
             return inner
         }
 
-        inner.alpha = 0.72f
+        inner.alpha = if (glass == null) 0.72f else 0.92f
         return FrameLayout(this).apply {
             addView(inner, FrameLayout.LayoutParams(-1, -1))
             val lock = StudioTheme.icon(this@StudioActivity, R.drawable.ic_lock, StudioTheme.MUTED).apply {
@@ -1600,7 +1564,8 @@ class StudioActivity : Activity() {
                 text = if (available == 1) "1 update" else "$available updates"
                 setTextColor(StudioTheme.YELLOW)
                 setLabelIcon(R.drawable.ic_arrow_up)
-                background = StudioTheme.surface(
+                background = if (glass != null) StudioTheme.glassTool(this@StudioActivity, 14, StudioTheme.YELLOW)
+                else StudioTheme.surface(
                     this@StudioActivity,
                     StudioTheme.HERO_TOP,
                     StudioTheme.TOOL_BOT,
@@ -1611,7 +1576,8 @@ class StudioActivity : Activity() {
                 text = "Updates"
                 setTextColor(StudioTheme.WHITE)
                 setLabelIcon(null)
-                background = StudioTheme.surface(
+                background = if (glass != null) StudioTheme.glassTool(this@StudioActivity, 14)
+                else StudioTheme.surface(
                     this@StudioActivity,
                     StudioTheme.TOOL_TOP,
                     StudioTheme.TOOL_BOT,
@@ -1711,7 +1677,8 @@ class StudioActivity : Activity() {
     private fun headerPill(text: String, color: Int, onClick: () -> Unit): TextView =
         StudioTheme.label(this, text, 16f, color, bold = true, singleLine = true).apply {
             gravity = Gravity.CENTER
-            background = StudioTheme.surface(this@StudioActivity, StudioTheme.TOOL_TOP, StudioTheme.TOOL_BOT, StudioTheme.TOOL_STROKE, 14)
+            background = if (glass != null) StudioTheme.glassTool(this@StudioActivity, 14)
+            else StudioTheme.surface(this@StudioActivity, StudioTheme.TOOL_TOP, StudioTheme.TOOL_BOT, StudioTheme.TOOL_STROKE, 14)
             setPadding(StudioTheme.dp(this@StudioActivity, 18), 0, StudioTheme.dp(this@StudioActivity, 18), 0)
             StudioTheme.bindTouch(this@StudioActivity, this, 14, onClick)
         }
@@ -1719,7 +1686,9 @@ class StudioActivity : Activity() {
     private fun footerTool(title: String, subtle: Boolean = false, onClick: () -> Unit): TextView =
         StudioTheme.label(this, title, if (subtle) 15f else 17f, if (subtle) StudioTheme.MUTED else StudioTheme.WHITE).apply {
             gravity = Gravity.CENTER
-            background = StudioTheme.surface(
+            if (glass != null) setTextColor(StudioTheme.WHITE)
+            background = if (glass != null) StudioTheme.glassTool(this@StudioActivity, 14)
+            else StudioTheme.surface(
                 this@StudioActivity,
                 if (subtle) StudioTheme.BG_BOT else StudioTheme.TOOL_TOP,
                 if (subtle) StudioTheme.BG_BOT else StudioTheme.TOOL_BOT,

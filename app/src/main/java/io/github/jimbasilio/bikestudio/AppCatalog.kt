@@ -339,7 +339,7 @@ object AppCatalog {
                 { categoryRank(it.category) },
                 { curated[it.packageName]?.defaultPriority ?: 900 },
                 { it.label.lowercase() },
-                { it.packageName },
+                { it.launchKey },
             ),
         )
 
@@ -357,7 +357,7 @@ object AppCatalog {
                     { categoryRank(it.category) },
                     { curated[it.packageName]?.defaultPriority ?: 400 },
                     { it.label.lowercase() },
-                    { it.packageName },
+                    { it.launchKey },
                 ),
             )
     }
@@ -411,8 +411,10 @@ object AppCatalog {
 
     // Each OpenPelo alias is a separate game, even when only one is enabled.
     // Other packages retain a single tile across Launcher and Leanback entries.
+    private fun usesActivityLaunchKey(pkg: String): Boolean = pkg == PKG_OPENPELO_STREAMS
+
     internal fun launchKey(pkg: String, activity: String?): String =
-        if (pkg == PKG_OPENPELO_STREAMS && activity != null) "$pkg/$activity" else pkg
+        if (usesActivityLaunchKey(pkg) && activity != null) "$pkg/$activity" else pkg
 
     fun discoverInstalled(pm: PackageManager): List<InstalledApp> {
         val byKey = linkedMapOf<String, InstalledApp>()
@@ -440,7 +442,7 @@ object AppCatalog {
                 }
                 val (label, category, accent) = classify(pkg, rawLabel, androidCat)
                 val icon = try {
-                    if (pkg == PKG_OPENPELO_STREAMS) ri.loadIcon(pm) else pm.getApplicationIcon(pkg)
+                    if (usesActivityLaunchKey(pkg)) ri.loadIcon(pm) else pm.getApplicationIcon(pkg)
                 } catch (_: Exception) {
                     null
                 }
@@ -457,13 +459,13 @@ object AppCatalog {
             }
         }
         return byKey.values.sortedWith(
-            compareBy<InstalledApp>({ it.category.ordinal }, { it.label.lowercase() }),
+            compareBy<InstalledApp>({ it.category.ordinal }, { it.label.lowercase() }, { it.launchKey }),
         )
     }
 
     fun launchIntent(pm: PackageManager, app: InstalledApp): Intent? {
         val pkg = app.packageName
-        if (pkg == PKG_OPENPELO_STREAMS) {
+        if (usesActivityLaunchKey(pkg)) {
             // A package launch would silently start the first game for every tile.
             val alias = app.activityName ?: return null
             return Intent.makeMainActivity(ComponentName(pkg, alias)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)

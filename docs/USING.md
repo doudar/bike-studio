@@ -19,9 +19,7 @@ Tap **Customize** to change any card, or to show up to 5 favorites. You can also
 
 ### Pin a game from OpenPelo Streams
 
-Each game you enable in OpenPelo Streams has its own tile in [All Apps](images/openpelo-streams-all-apps.png). To pin one, tap **Customize**, tap a favorite or the main card, choose the game, then tap **Save**. You can pin several games at once. Look for **Moonlight** under each streamed favorite on [Home](images/openpelo-streams-home.png).
-
-The screenshots show a preview running alongside the regular launcher. That's why **Finish setup** appears at the top.
+If you set up PC game streaming with OpenPelo Streams and Moonlight, each game you enable appears as its own tile in **All Apps**. To pin one, tap **Customize**, tap a favorite or the main card, choose the game, then tap **Save**. You can pin several games at once, and each streamed tile shows **Moonlight** underneath.
 
 ## Music
 

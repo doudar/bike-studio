@@ -54,6 +54,44 @@ class AppCatalogTest {
     }
 
     @Test
+    fun `stream pin migration requires an exact activity match so transient states do not guess`() {
+        val pkg = AppCatalog.PKG_OPENPELO_STREAMS
+        val (rouvy, zwift, myWhoosh) = streams
+        val otherApp = InstalledApp("com.netflix.mediaclient", "com.netflix.Main", "Netflix", AppCategory.WATCH, 0)
+        val installed = listOf(otherApp, rouvy, zwift, myWhoosh)
+
+        // Exact match on a non-first stream entry
+        assertEquals(
+            zwift.launchKey,
+            StudioPreferences.resolveMigratedStreamKey(pkg, installed, zwift.activityName),
+        )
+        // Null launch activity returns null so the legacy pin stays stored for retry
+        assertEquals(
+            null,
+            StudioPreferences.resolveMigratedStreamKey(pkg, installed, null),
+        )
+        // Non-matching activity returns null instead of overwriting the pin with a guess
+        assertEquals(
+            null,
+            StudioPreferences.resolveMigratedStreamKey(pkg, installed, "$pkg.Removed"),
+        )
+        // Returns null when no stream entries are installed
+        assertEquals(
+            null,
+            StudioPreferences.resolveMigratedStreamKey(pkg, listOf(otherApp), zwift.activityName),
+        )
+    }
+
+    @Test
+    fun `streams with identical labels sort deterministically by launchKey`() {
+        val pkg = AppCatalog.PKG_OPENPELO_STREAMS
+        val b = InstalledApp(pkg, "$pkg.B", "Stream", AppCategory.RIDE, 0)
+        val a = InstalledApp(pkg, "$pkg.A", "Stream", AppCategory.RIDE, 0)
+        assertEquals(listOf(a.launchKey, b.launchKey), AppCatalog.allAppsOrdered(listOf(b, a)).map { it.launchKey })
+        assertEquals(listOf(a.launchKey, b.launchKey), AppCatalog.primaryHeroCandidates(listOf(b, a)).map { it.launchKey })
+    }
+
+    @Test
     fun `hides peloton internals and self packages`() {
         assertTrue(AppCatalog.isHiddenPackage("com.peloton.activity"))
         assertTrue(AppCatalog.isHiddenPackage("com.onepeloton.systempluginui"))

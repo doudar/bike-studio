@@ -171,10 +171,11 @@ class StudioPreferences(context: Context) {
         val slot = config.slots.indexOf(pkg)
         if (!wasHero && slot < 0) return
 
-        val activity = pm.getLaunchIntentForPackage(pkg)?.component?.className ?: return
-        val stream = installed.firstOrNull { it.packageName == pkg && it.activityName == activity } ?: return
-        if (wasHero) primaryHeroPackage = stream.launchKey
-        if (slot >= 0) saveHomeConfig(config.withSlot(slot, stream.launchKey))
+        val activity = pm.getLaunchIntentForPackage(pkg)?.component?.className
+            ?: pm.getLeanbackLaunchIntentForPackage(pkg)?.component?.className
+        val migratedKey = resolveMigratedStreamKey(pkg, installed, activity) ?: return
+        if (wasHero) primaryHeroPackage = migratedKey
+        if (slot >= 0) saveHomeConfig(config.withSlot(slot, migratedKey))
     }
 
     fun loadHomeConfig(defaultPackages: List<String>): HomeConfig {
@@ -316,5 +317,21 @@ class StudioPreferences(context: Context) {
         private const val KEY_PENDING_SELF_UPDATE_VERSION = "pending_self_update_version"
         private const val KEY_PENDING_SELF_UPDATE_TS = "pending_self_update_ts"
         private const val KEY_COMPLETED_SELF_UPDATE_VERSION = "completed_self_update_version"
+
+        /**
+         * Resolves the stream [InstalledApp.launchKey] to replace a legacy package-only pin.
+         * Requires an exact match against [launchActivity] (the game the previous package launch
+         * actually opened); returns `null` on a transient mismatch so the stored pin is kept
+         * untouched for retry rather than overwritten with a guess.
+         */
+        internal fun resolveMigratedStreamKey(
+            pkg: String,
+            installed: List<InstalledApp>,
+            launchActivity: String?,
+        ): String? {
+            if (launchActivity.isNullOrBlank()) return null
+            val expectedKey = AppCatalog.launchKey(pkg, launchActivity)
+            return installed.firstOrNull { it.packageName == pkg && it.launchKey == expectedKey }?.launchKey
+        }
     }
 }

@@ -15,19 +15,13 @@ Home starts with **Northern lights**, **Glass** tiles and the **Flywheel** on. I
 
 Tap **Customize** to change the main card or show 3 or 5 favorites. You can also press and hold a card to swap or remove it. Apps you install show up in **All Apps**.
 
-1. Tap a picture under **Wallpaper** to try Canyon highway, Alpine pass, [Coast road](images/home-coast.png) or Northern lights. Swipe the pictures sideways if you can't see all of them. **Classic** brings back the original dark background.
+1. Tap a picture under **Wallpaper** to try Canyon highway, Alpine pass, Coast road or Northern lights. Swipe the pictures sideways if you can't see all of them. **Classic** brings back the original dark background.
 2. Choose **Glass** to see the scenery through the tiles or **Solid** for opaque cards. Use **Flywheel** to show or hide the spinning wheel on the main card.
 3. Tap **Save** to keep the changes for everyone on the bike. **Cancel** or Back discards the preview. **Reset to defaults** previews the default cards, Northern lights, Glass tiles and the spinning wheel. Tap **Save** to confirm.
 
-![Customize with Alpine pass, five favorites, glass tiles and the flywheel turned on](images/customize.png)
+![Changing the cards on the home screen](images/customize.png)
 
-| Glass | Solid |
-| --- | --- |
-| ![Canyon highway showing through the app tiles](images/home-glass.png) | ![The same wallpaper behind solid tiles](images/home-solid.png) |
-
-![All Apps with the Northern lights wallpaper](images/all-apps.png)
-
-These pictures show a preview running alongside the regular launcher on a Peloton. The preview shows **Finish setup** because the regular launcher is still the bike's Home app.
+![All Apps](images/all-apps.png)
 
 ### Pin a game from OpenPelo Streams
 

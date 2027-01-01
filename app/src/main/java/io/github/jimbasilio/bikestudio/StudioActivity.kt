@@ -21,6 +21,7 @@ import android.provider.Settings
 import android.transition.TransitionManager
 import android.view.Gravity
 import android.view.View
+import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -43,6 +44,7 @@ class StudioActivity : Activity() {
 
     private var rootPage: LinearLayout? = null
     private var wallpapers: WallpaperPicker? = null
+    private var resetDefaultsBtn: TextView? = null
     // The finish is known immediately, even while the saved scene is still decoding.
     private var glassLayer = HomeGlass(null)
     internal val glass: HomeGlass? get() = glassLayer.takeIf { wallpapers?.selected?.glass == true }
@@ -219,7 +221,7 @@ class StudioActivity : Activity() {
 
     override fun onResume() {
         super.onResume()
-        flywheel?.setAnimating(editState == EditState.None)
+        flywheel?.setAnimating(editState == EditState.None && wallpapers?.selected?.flywheel != false)
         if (!audioRegistered) {
             getSystemService(AudioManager::class.java)?.registerAudioDeviceCallback(audioWatch, null)
             audioRegistered = true
@@ -268,6 +270,13 @@ class StudioActivity : Activity() {
             pkgReceiverRegistered = false
         }
         super.onPause()
+    }
+
+    override fun onTrimMemory(level: Int) {
+        super.onTrimMemory(level)
+        if (level >= TRIM_MEMORY_RUNNING_LOW) {
+            HomePhoto.clearCache()
+        }
     }
 
     override fun onDestroy() {
@@ -513,6 +522,7 @@ class StudioActivity : Activity() {
         val classic = page.background
         val classicHeadphones = headphonesPill?.background
         val classicCustomize = customize.background
+        wallpapers?.close()
         wallpapers = WallpaperPicker(page) { appearance, image ->
             glassLayer = HomeGlass(image)
             page.background = image?.wallpaper() ?: classic
@@ -770,19 +780,35 @@ class StudioActivity : Activity() {
 
     private fun rebuildEditFooter() {
         val bar = editFooter ?: return
-        bar.removeAllViews()
-
-        wallpapers?.addTo(bar)
-        bar.addView(footerTool("Reset to defaults", subtle = true) {
-            draftHeroPackage = null
-            val autoHero = activeHeroPackage(null)
-            draftConfig = HomeConfig.fromOrdered(
-                AppCatalog.defaultPinned(installedApps, heroPackage = autoHero),
-                HomeLayout.THREE_APPS,
+        if (wallpapers?.isAttachedTo(bar) != true) {
+            bar.removeAllViews()
+            wallpapers?.addTo(bar)
+            val reset = footerTool("Reset to defaults", subtle = true) {
+                draftHeroPackage = null
+                val autoHero = activeHeroPackage(null)
+                draftConfig = HomeConfig.fromOrdered(
+                    AppCatalog.defaultPinned(installedApps, heroPackage = autoHero),
+                    HomeLayout.THREE_APPS,
+                )
+                wallpapers?.select(HomeAppearance())
+                renderCustomizeUi(animate = true)
+            }
+            resetDefaultsBtn = reset
+            bar.addView(reset)
+        } else {
+            wallpapers?.syncControls()
+        }
+        resetDefaultsBtn?.apply {
+            setTextColor(homeText(StudioTheme.MUTED))
+            background = if (glass != null) StudioTheme.glassTool(this@StudioActivity, 14)
+            else StudioTheme.surface(
+                this@StudioActivity,
+                StudioTheme.BG_BOT,
+                StudioTheme.BG_BOT,
+                StudioTheme.TOOL_STROKE,
+                14,
             )
-            wallpapers?.select(HomeAppearance())
-            renderCustomizeUi(animate = true)
-        })
+        }
     }
 
     private fun resolveActiveHero(heroPref: String? = prefs.primaryHeroPackage): HeroResolution =
@@ -934,9 +960,12 @@ class StudioActivity : Activity() {
         )
         if (wallpapers?.selected?.flywheel != false) {
             val wheel = flywheel ?: FlywheelView(this).also { flywheel = it }
-            wheel.alpha = if (glass != null) 0.72f else 1f
+            (wheel.parent as? ViewGroup)?.removeView(wheel)
+            wheel.setContentAlpha(if (glass != null) 0.72f else 1f)
             wheel.setAnimating(!editing)
             hero.addView(wheel, FrameLayout.LayoutParams(-1, -1))
+        } else {
+            flywheel?.setAnimating(false)
         }
 
         val content = StudioTheme.column(this).apply {
@@ -1384,6 +1413,7 @@ class StudioActivity : Activity() {
             },
             onLongPress = { app -> openQuickActions(app, QuickActionSurface.ALL_APPS, slotIdx = null) },
             onGetApps = { handleGetApps() },
+            glassProvider = { glass },
         )
     }
 

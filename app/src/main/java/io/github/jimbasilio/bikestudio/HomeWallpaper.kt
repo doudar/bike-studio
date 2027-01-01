@@ -14,6 +14,7 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.drawable.Drawable
+import android.util.Log
 import android.view.View
 import kotlin.math.max
 
@@ -44,7 +45,13 @@ internal data class HomeAppearance(
 internal class HomeGlass(private val photo: HomePhoto?) {
     fun card(view: View, radius: Int, clear: Boolean = false): Drawable =
         photo?.card(view, radius, clear)
-            ?: StudioTheme.surface(view.context, 0xdf49385a.toInt(), 0xe51d1826.toInt(), 0x92ffffff.toInt(), radius)
+            ?: StudioTheme.surface(
+                view.context,
+                StudioTheme.GLASS_FALLBACK_TOP,
+                StudioTheme.GLASS_FALLBACK_BOT,
+                StudioTheme.GLASS_FALLBACK_STROKE,
+                radius,
+            )
 }
 
 /** One photo for Home and one small filtered copy shared by every frosted surface. */
@@ -53,18 +60,57 @@ internal class HomePhoto private constructor(
     private val full: Bitmap,
     private val soft: Bitmap,
 ) {
+    private data class CachedBitmaps(val resId: Int, val full: Bitmap, val soft: Bitmap)
+
     companion object {
+        private const val TAG = "HomePhoto"
+
+        // Single-slot process cache (bitmaps only, never holding View refs) avoids a Classic
+        // flash on Activity recreation without keeping multiple full-size wallpapers in RAM.
+        @Volatile
+        private var cached: CachedBitmaps? = null
+
+        fun clearCache() {
+            cached = null
+        }
+
+        fun fromCache(page: View, image: Int): HomePhoto? {
+            val hit = cached ?: return null
+            if (hit.resId != image || hit.full.isRecycled || hit.soft.isRecycled) return null
+            return HomePhoto(page, hit.full, hit.soft)
+        }
+
         fun load(page: View, image: Int): HomePhoto? {
-            val full = BitmapFactory.decodeResource(page.resources, image) ?: return null
-            // Repeated filtered halves average adjacent pixels before enlargement. This also
-            // works on Android 7, without capturing the display or blurring text and icons.
-            var soft = full
-            while (soft.width > 256) {
-                soft = Bitmap.createScaledBitmap(soft, soft.width / 2, soft.height / 2, true)
+            fromCache(page, image)?.let { return it }
+            return try {
+                val full = BitmapFactory.decodeResource(page.resources, image) ?: return null
+                // Repeated filtered halves average adjacent pixels before enlargement. This also
+                // works on Android 7, without capturing the display or blurring text and icons.
+                var soft = full
+                while (soft.width > 256) {
+                    val prev = soft
+                    val next = Bitmap.createScaledBitmap(prev, prev.width / 2, prev.height / 2, true)
+                    if (prev !== full && prev !== next) prev.recycle()
+                    soft = next
+                }
+                // Keep terrain detail visible through the tint, about one sample per 12 source pixels.
+                val prev = soft
+                val finalSoft = Bitmap.createScaledBitmap(
+                    prev,
+                    (prev.width * 2 / 3).coerceAtLeast(1),
+                    (prev.height * 2 / 3).coerceAtLeast(1),
+                    true,
+                )
+                if (prev !== full && prev !== finalSoft) prev.recycle()
+                cached = CachedBitmaps(image, full, finalSoft)
+                HomePhoto(page, full, finalSoft)
+            } catch (e: OutOfMemoryError) {
+                Log.w(TAG, "Out of memory decoding wallpaper $image", e)
+                null
+            } catch (e: Exception) {
+                Log.w(TAG, "Failed to decode wallpaper $image", e)
+                null
             }
-            // Keep terrain detail visible through the tint, about one sample per 12 source pixels.
-            soft = Bitmap.createScaledBitmap(soft, soft.width * 2 / 3, soft.height * 2 / 3, true)
-            return HomePhoto(page, full, soft)
         }
     }
 
@@ -123,6 +169,7 @@ internal class HomePhoto private constructor(
         }
 
         override fun draw(canvas: Canvas) {
+            if (page.width <= 0 || page.height <= 0 || full.isRecycled || bitmap.isRecycled) return
             val scale = max(page.width.toFloat() / full.width, page.height.toFloat() / full.height)
             val w = full.width * scale
             val h = full.height * scale

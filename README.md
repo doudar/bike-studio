@@ -4,7 +4,7 @@
 
 Take free classes. Watch Netflix with your numbers on screen. Play your own music. Bike Studio puts it all on one simple home screen, and an AI assistant sets it up for you.
 
-![Bike Studio Home with the Northern lights wallpaper, a flywheel on the Grupetto card and Glass tiles for Netflix, Hulu and Moonlight](docs/images/home.png)
+![Bike Studio's home screen: a big Take a Class button, Netflix and other apps beside it, and music along the top](docs/images/home.png)
 
 **[Set it up](#set-it-up)** · free · no rooting · go back to Peloton's screen anytime
 

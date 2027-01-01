@@ -142,14 +142,15 @@ object StudioDialogs {
         fun refreshWallpaper() = refreshBackground()
     }
 
-    fun showAllApps(
-        activity: StudioActivity,
+    internal fun showAllApps(
+        activity: Activity,
         apps: List<InstalledApp>,
         onLaunch: (InstalledApp) -> Unit,
         onLongPress: (InstalledApp) -> Unit = {},
         onGetApps: () -> Unit = {},
+        glassProvider: () -> HomeGlass? = { null },
     ): AllAppsHandle {
-        val glass = activity.glass
+        val glass = glassProvider()
         val ordered = AppCatalog.allAppsOrdered(apps)
         val animate = areAnimationsEnabled(activity)
         val density = activity.resources.displayMetrics.density
@@ -178,15 +179,17 @@ object StudioDialogs {
         }
         overlay.addView(scrim, FrameLayout.LayoutParams(-1, -1))
 
+        fun solidModalBackground() = StudioTheme.surface(
+            activity,
+            StudioTheme.MODAL_BG,
+            StudioTheme.BG_BOT,
+            StudioTheme.MODAL_STROKE,
+            26,
+            strokeDp = 2,
+        )
+
         val modal = StudioTheme.column(activity).apply {
-            background = glass?.card(this, 26) ?: StudioTheme.surface(
-                activity,
-                StudioTheme.MODAL_BG,
-                StudioTheme.BG_BOT,
-                StudioTheme.MODAL_STROKE,
-                26,
-                strokeDp = 2,
-            )
+            background = glass?.card(this, 26) ?: solidModalBackground()
             setPadding(
                 StudioTheme.dp(activity, 34),
                 StudioTheme.dp(activity, 28),
@@ -314,8 +317,13 @@ object StudioDialogs {
                     val app = chunk[colIdx]
                     val tile = StudioTheme.column(activity).apply {
                         gravity = Gravity.CENTER
-                        background = if (glass != null) StudioTheme.surface(activity, 0x22ffffff, 0x66100c15, 0x70ffffff, 18)
-                        else StudioTheme.surface(
+                        background = if (glass != null) StudioTheme.surface(
+                            activity,
+                            StudioTheme.GLASS_TILE_TOP,
+                            StudioTheme.GLASS_TILE_BOT,
+                            StudioTheme.GLASS_TILE_STROKE,
+                            18,
+                        ) else StudioTheme.surface(
                             activity,
                             StudioTheme.CARD_TOP,
                             StudioTheme.CARD_BOT,
@@ -491,7 +499,9 @@ object StudioDialogs {
             dismissFn = dismissOverlay,
             // Keep the same overlay, scroll position and running tile animations on cold start.
             refreshBackground = {
-                if (open && !dismissing) activity.glass?.let { modal.background = it.card(modal, 26) }
+                if (open && !dismissing) {
+                    modal.background = glassProvider()?.card(modal, 26) ?: solidModalBackground()
+                }
             },
         )
     }

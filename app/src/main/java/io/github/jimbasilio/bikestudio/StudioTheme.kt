@@ -63,17 +63,31 @@ object StudioTheme {
     const val MUTED = 0xffb4a9c4.toInt()
     const val VERSION_LABEL = 0xb8c9b6ea.toInt() // LAVENDER at 72% opacity
 
+    // Translucent glass palette used over scenic wallpapers and Classic glass mode
+    const val GLASS_FALLBACK_TOP = 0xdf49385a.toInt()
+    const val GLASS_FALLBACK_BOT = 0xe51d1826.toInt()
+    const val GLASS_FALLBACK_STROKE = 0x92ffffff.toInt()
+    const val GLASS_TOOL_TOP = 0x93312b35.toInt()
+    const val GLASS_TOOL_BOT = 0xab110e18.toInt()
+    const val GLASS_TOOL_STROKE = 0x65ffffff
+    const val GLASS_TILE_TOP = 0x22ffffff
+    const val GLASS_TILE_BOT = 0x66100c15
+    const val GLASS_TILE_STROKE = 0x70ffffff
+    const val GLASS_ICON_TOP = 0x42ffffff
+    const val GLASS_ICON_BOT = 0x12ffffff
+    const val GLASS_ICON_STROKE = 0x70ffffff
+
     // Keeps Home controls clear of a docked bottom Grupetto HUD even when expanded.
     const val BOTTOM_HUD_CLEARANCE_DP = 152
 
     fun dp(ctx: Context, value: Int): Int =
         Math.round(value * ctx.resources.displayMetrics.density)
 
-    fun glassTool(ctx: Context, radiusDp: Int, stroke: Int = 0x65ffffff) =
-        surface(ctx, 0x93312b35.toInt(), 0xab110e18.toInt(), stroke, radiusDp)
+    fun glassTool(ctx: Context, radiusDp: Int, stroke: Int = GLASS_TOOL_STROKE) =
+        surface(ctx, GLASS_TOOL_TOP, GLASS_TOOL_BOT, stroke, radiusDp)
 
     fun frameIcon(icon: ImageView) {
-        icon.background = surface(icon.context, 0x42ffffff, 0x12ffffff, 0x70ffffff, 13)
+        icon.background = surface(icon.context, GLASS_ICON_TOP, GLASS_ICON_BOT, GLASS_ICON_STROKE, 13)
         val pad = dp(icon.context, 5)
         icon.setPadding(pad, pad, pad, pad)
     }

@@ -135,9 +135,11 @@ object StudioDialogs {
     class AllAppsHandle(
         private val openCheck: () -> Boolean,
         private val dismissFn: (animated: Boolean) -> Unit,
+        private val refreshBackground: () -> Unit,
     ) {
         fun isOpen(): Boolean = openCheck()
         fun dismiss(animated: Boolean) = dismissFn(animated)
+        fun refreshWallpaper() = refreshBackground()
     }
 
     fun showAllApps(
@@ -487,6 +489,10 @@ object StudioDialogs {
         return AllAppsHandle(
             openCheck = { open && !dismissing },
             dismissFn = dismissOverlay,
+            // Keep the same overlay, scroll position and running tile animations on cold start.
+            refreshBackground = {
+                if (open && !dismissing) activity.glass?.let { modal.background = it.card(modal, 26) }
+            },
         )
     }
 

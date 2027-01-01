@@ -150,6 +150,7 @@ Test across these three mindsets whenever running observed sessions (include var
   - Cancel restores the exact prior layout; Home/Back during editing behaves predictably.
   - Upgrade from an earlier version. Expect Classic, solid tiles, the flywheel and the same app choices. Change only the wallpaper and verify automatically selected favorites stay automatic.
   - Preview all four scenes in both layouts. Check Glass and Solid on Home and in All Apps. Keep the labels legible, icons sharp and All Apps locked in the bottom right while editing.
+  - Save Glass with a landscape, restart Bike Studio and open All Apps immediately. Leave it open while the picture loads. The glass and picture should match what you see if you close and reopen All Apps.
   - Toggle Flywheel, switch scenes quickly and try Reset to defaults. Cancel and Back must restore the saved look. Save a new look, restart and check it persists. Save a reset and check that Classic, Solid and Flywheel return.
   - Switching between 3 and 5 favorites preserves selections; saved layout survives sleep & reboot.
   - With multiple games enabled in OpenPelo Streams, check that each has its own name and icon in **All Apps**. Pin two games to Home, change one, and verify the other still opens the correct game.

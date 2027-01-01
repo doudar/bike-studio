@@ -43,8 +43,9 @@ class StudioActivity : Activity() {
 
     private var rootPage: LinearLayout? = null
     private var wallpapers: WallpaperPicker? = null
-    internal var glass: HomeGlass? = null
-        private set
+    // The finish is known immediately, even while the saved scene is still decoding.
+    private var glassLayer = HomeGlass(null)
+    internal val glass: HomeGlass? get() = glassLayer.takeIf { wallpapers?.selected?.glass == true }
     // Larger display scales leave less room above the riding overlay. Keep its clearance intact.
     private val compactHome get() = resources.configuration.screenHeightDp < 600
     private var headerSlot: FrameLayout? = null
@@ -513,8 +514,9 @@ class StudioActivity : Activity() {
         val classicHeadphones = headphonesPill?.background
         val classicCustomize = customize.background
         wallpapers = WallpaperPicker(page) { appearance, image ->
-            glass = if (appearance.glass) HomeGlass(image) else null
+            glassLayer = HomeGlass(image)
             page.background = image?.wallpaper() ?: classic
+            allAppsOverlay?.refreshWallpaper()
             brand.setTextColor(if (image != null) StudioTheme.WHITE else StudioTheme.LAVENDER)
             clock.setTextColor(if (image != null) StudioTheme.WHITE else StudioTheme.MUTED)
             verLabel.setTextColor(if (image != null) StudioTheme.WHITE else StudioTheme.VERSION_LABEL)

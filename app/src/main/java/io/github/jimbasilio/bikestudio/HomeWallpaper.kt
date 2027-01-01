@@ -127,7 +127,16 @@ internal class HomePhoto private constructor(
             page.getLocationInWindow(position)
             val left = position[0] + (page.width - w) / 2
             val top = position[1] + (page.height - h) / 2
-            owner.getLocationInWindow(position)
+            // Use the resting position. A layer recorded during the All Apps entrance
+            // animation would otherwise retain the offset from its initial 0.97 scale.
+            val parent = owner.parent as? View
+            if (parent != null) {
+                parent.getLocationInWindow(position)
+                position[0] += owner.left - parent.scrollX
+                position[1] += owner.top - parent.scrollY
+            } else {
+                owner.getLocationInWindow(position)
+            }
             transform.setScale(w / bitmap.width, h / bitmap.height)
             transform.postTranslate(left - position[0], top - position[1])
             photo.shader.setLocalMatrix(transform)

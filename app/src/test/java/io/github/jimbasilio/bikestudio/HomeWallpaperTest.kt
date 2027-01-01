@@ -8,12 +8,14 @@ import org.junit.Test
 
 class HomeWallpaperTest {
     @Test
-    fun `original defaults and reset keep solid cards and the moving flywheel`() {
-        val original = HomeAppearance()
-        assertEquals(HomeWallpaper.CLASSIC, original.wallpaper)
-        assertFalse(original.glass)
-        assertTrue(original.flywheel)
-        assertTrue(original.copy(wallpaper = HomeWallpaper.COAST).glass)
+    fun `first launch and reset use Northern lights with glass and the moving flywheel`() {
+        val reset = HomeAppearance()
+        assertEquals(HomeWallpaper.AURORA, reset.wallpaper)
+        assertTrue(reset.glass)
+        assertTrue(reset.flywheel)
+        for (id in listOf(null, "", "unavailable")) {
+            assertEquals(reset, HomeAppearance(wallpaper = HomeWallpaper.fromId(id)))
+        }
     }
 
     @Test
@@ -29,11 +31,12 @@ class HomeWallpaperTest {
     }
 
     @Test
-    fun `existing installs and unknown preferences keep the original flywheel`() {
-        for (id in listOf(null, "", "unavailable", "classic")) {
-            assertEquals(HomeWallpaper.CLASSIC, HomeWallpaper.fromId(id))
-        }
-        assertNull(HomeWallpaper.CLASSIC.image)
+    fun `saved Classic stays solid until a scenic wallpaper is selected`() {
+        val classic = HomeAppearance(wallpaper = HomeWallpaper.fromId("classic"))
+        assertEquals(HomeWallpaper.CLASSIC, classic.wallpaper)
+        assertNull(classic.wallpaper.image)
+        assertFalse(classic.glass)
+        assertTrue(classic.copy(wallpaper = HomeWallpaper.COAST).glass)
     }
 
     @Test

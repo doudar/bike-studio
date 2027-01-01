@@ -23,7 +23,8 @@ internal class WallpaperPicker(
     private var pending: Future<*>? = null
     private var closed = false
     private var currentPhoto: HomePhoto? = null
-    var selected = HomeAppearance()
+    // The page starts with the Classic gradient. The first select() must load even the default photo.
+    var selected = HomeAppearance(wallpaper = HomeWallpaper.CLASSIC)
         private set
 
     fun select(choice: HomeAppearance) {

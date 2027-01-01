@@ -148,10 +148,10 @@ Test across these three mindsets whenever running observed sessions (include var
 - **Rider task:** *"Someone rearranged your Home screen. Put Netflix back where you can easily reach it."*
 - **Invariants:**
   - Cancel restores the exact prior layout; Home/Back during editing behaves predictably.
-  - Upgrade from an earlier version. Expect Classic, solid tiles, the flywheel and the same app choices. Change only the wallpaper and verify automatically selected favorites stay automatic.
+  - Start fresh or upgrade from a version without wallpaper settings. Before opening Customize, check that Northern lights is visible behind Glass tiles and the flywheel is spinning. An upgrade must keep the same app choices. Change only the wallpaper and verify automatically selected favorites stay automatic.
   - Preview all four scenes in both layouts. Check Glass and Solid on Home and in All Apps. Keep the labels legible, icons sharp and All Apps locked in the bottom right while editing.
   - Save Glass with a landscape, restart Bike Studio and open All Apps immediately. Leave it open while the picture loads. The glass and picture should match what you see if you close and reopen All Apps.
-  - Toggle Flywheel, switch scenes quickly and try Reset to defaults. Cancel and Back must restore the saved look. Save a new look, restart and check it persists. Save a reset and check that Classic, Solid and Flywheel return.
+  - Save Classic with Solid tiles and Flywheel off. Restart and check that all three choices persist. Switch scenes quickly and try Reset to defaults. Cancel and Back must restore the saved look. Save the reset and check that Northern lights, Glass and the spinning flywheel return after restart.
   - Switching between 3 and 5 favorites preserves selections; saved layout survives sleep & reboot.
   - With multiple games enabled in OpenPelo Streams, check that each has its own name and icon in **All Apps**. Pin two games to Home, change one, and verify the other still opens the correct game.
   - Uninstalling a pinned app (or primary Hero app) falls back cleanly with zero broken tiles.

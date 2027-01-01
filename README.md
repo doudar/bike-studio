@@ -4,7 +4,7 @@
 
 Take free classes. Watch Netflix with your numbers on screen. Play your own music. Bike Studio puts it all on one simple home screen, and an AI assistant sets it up for you.
 
-![Bike Studio's home screen: a big Take a Class button, Netflix and other apps beside it, and music along the top](docs/images/home.png)
+![Bike Studio with the Classic background, Take a Class, Netflix and music controls](docs/images/home.png)
 
 **[Set it up](#set-it-up)** · free · no rooting · go back to Peloton's screen anytime
 
@@ -13,7 +13,7 @@ Take free classes. Watch Netflix with your numbers on screen. Play your own musi
 - **Free classes.** Tap **Take a Class** to open [OpenRide](https://github.com/digitalducktape/OpenRide): free cycling classes, your live numbers, games you play by pedaling, and a history of every ride.
 - **Your shows.** Start a ride, then open Netflix. Your numbers float on top.
 - **Your music.** Start a song on the home screen, and it's still there when you ride.
-- **Make Home yours** with [four scenic wallpapers, glass or solid tiles, and an optional spinning wheel](docs/USING.md#make-the-home-screen-yours).
+- **Make Home yours.** Home starts with Northern lights and Glass tiles. [Change the wallpaper, tiles or spinning wheel](docs/USING.md#make-the-home-screen-yours) in **Customize**.
 - **Updates on the bike.** New versions of Bike Studio and OpenRide install from the **Updates** button. No computer needed.
 
 ## Set it up

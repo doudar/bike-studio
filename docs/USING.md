@@ -11,11 +11,13 @@
 
 ## Make the home screen yours
 
+Home starts with **Northern lights**, **Glass** tiles and the **Flywheel** on. If you've already saved a look, you'll keep it when you update.
+
 Tap **Customize** to change the main card or show 3 or 5 favorites. You can also press and hold a card to swap or remove it. Apps you install show up in **All Apps**.
 
 1. Tap a picture under **Wallpaper** to try Canyon highway, Alpine pass, [Coast road](images/home-coast.png) or Northern lights. Swipe the pictures sideways if you can't see all of them. **Classic** brings back the original dark background.
 2. Choose **Glass** to see the scenery through the tiles or **Solid** for opaque cards. Use **Flywheel** to show or hide the spinning wheel on the main card.
-3. Tap **Save** to keep the changes for everyone on the bike. **Cancel** or Back discards the preview. **Reset to defaults** previews the original cards, Classic background, solid tiles and flywheel. Tap **Save** to confirm.
+3. Tap **Save** to keep the changes for everyone on the bike. **Cancel** or Back discards the preview. **Reset to defaults** previews the default cards, Northern lights, Glass tiles and the spinning wheel. Tap **Save** to confirm.
 
 ![Customize with Alpine pass, five favorites, glass tiles and the flywheel turned on](images/customize.png)
 

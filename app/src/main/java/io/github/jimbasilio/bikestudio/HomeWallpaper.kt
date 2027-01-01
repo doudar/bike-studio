@@ -25,13 +25,15 @@ internal enum class HomeWallpaper(val id: String, val title: Int, val image: Int
     AURORA("aurora", R.string.home_aurora, R.drawable.northern_lights);
 
     companion object {
-        fun fromId(id: String?) = entries.firstOrNull { it.id == id } ?: CLASSIC
+        val DEFAULT = AURORA
+
+        fun fromId(id: String?) = entries.firstOrNull { it.id == id } ?: DEFAULT
     }
 }
 
-/** Keep the original Home on upgrade. The first scenery previews glass until a rider chooses a finish. */
+/** Scenic wallpapers use Glass and Classic uses Solid until the rider picks a finish. */
 internal data class HomeAppearance(
-    val wallpaper: HomeWallpaper = HomeWallpaper.CLASSIC,
+    val wallpaper: HomeWallpaper = HomeWallpaper.DEFAULT,
     val glassOverride: Boolean? = null,
     val flywheel: Boolean = true,
 ) {

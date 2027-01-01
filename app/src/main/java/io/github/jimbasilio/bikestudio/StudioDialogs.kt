@@ -482,7 +482,7 @@ object StudioDialogs {
         }
 
         return AllAppsHandle(
-            openCheck = { open },
+            openCheck = { open && !dismissing },
             dismissFn = dismissOverlay,
         )
     }
@@ -1307,8 +1307,8 @@ object StudioDialogs {
                         }
                         if (i < chunk.size) {
                             val app = chunk[i]
-                            val isCurrent = app.packageName == currentPackage
-                            val isOnHome = !isCurrent && app.packageName in onHomePackages
+                            val isCurrent = app.launchKey == currentPackage
+                            val isOnHome = !isCurrent && app.launchKey in onHomePackages
                             val strokeColor = if (isCurrent) StudioTheme.YELLOW else StudioTheme.CARD_STROKE
                             val tile = StudioTheme.row(activity).apply {
                                 background = StudioTheme.surface(
@@ -1491,7 +1491,7 @@ object StudioDialogs {
 
             for (app in candidates) {
                 val isSelected = selectedHeroPackage != null && (
-                    selectedHeroPackage == app.packageName ||
+                    selectedHeroPackage == app.launchKey ||
                         (AppCatalog.isOpenRidePackage(selectedHeroPackage) && AppCatalog.isOpenRidePackage(app.packageName))
                     )
                 val displayLabel = if (AppCatalog.isOpenRidePackage(app.packageName)) "OpenRide" else app.label
@@ -1501,7 +1501,7 @@ object StudioDialogs {
                     meta = meta,
                     icon = app.icon,
                     selected = isSelected,
-                ) { onPick(app.packageName) }
+                ) { onPick(app.launchKey) }
             }
         }
     }

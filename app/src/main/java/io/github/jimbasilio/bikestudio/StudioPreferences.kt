@@ -1,6 +1,7 @@
 package io.github.jimbasilio.bikestudio
 
 import android.content.Context
+import android.content.pm.PackageManager
 
 enum class OpenRideVariant(val id: String) {
     STANDARD("standard"),
@@ -124,7 +125,7 @@ class StudioPreferences(context: Context) {
         get() = OpenRideVariant.fromId(prefs.getString(KEY_PREFERRED_OPENRIDE, null))
         set(value) = prefs.edit().putString(KEY_PREFERRED_OPENRIDE, value.id).apply()
 
-    /** Nullable explicit primary hero app package (`null` = Automatic resolution). */
+    /** Explicit primary hero launch key (`null` = Automatic resolution). */
     var primaryHeroPackage: String?
         get() = prefs.getString(KEY_PRIMARY_HERO_PACKAGE, null)?.trim()?.takeIf { it.isNotEmpty() }
         set(value) {
@@ -160,6 +161,21 @@ class StudioPreferences(context: Context) {
     }
 
     fun hasCustomHomeConfig(): Boolean = prefs.contains(KEY_HOME_SLOTS) || prefs.contains(KEY_PINNED_APPS)
+
+    /** Upgrade a package-only pin to the game the old package launch actually opened. */
+    fun migrateStreamPins(installed: List<InstalledApp>, pm: PackageManager) {
+        val pkg = AppCatalog.PKG_OPENPELO_STREAMS
+        if (installed.none { it.packageName == pkg }) return
+        val config = loadHomeConfig(emptyList())
+        val wasHero = primaryHeroPackage == pkg
+        val slot = config.slots.indexOf(pkg)
+        if (!wasHero && slot < 0) return
+
+        val activity = pm.getLaunchIntentForPackage(pkg)?.component?.className ?: return
+        val stream = installed.firstOrNull { it.packageName == pkg && it.activityName == activity } ?: return
+        if (wasHero) primaryHeroPackage = stream.launchKey
+        if (slot >= 0) saveHomeConfig(config.withSlot(slot, stream.launchKey))
+    }
 
     fun loadHomeConfig(defaultPackages: List<String>): HomeConfig {
         val rawSlots = prefs.getString(KEY_HOME_SLOTS, null)

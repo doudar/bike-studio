@@ -506,7 +506,16 @@ class StudioActivity : Activity() {
     }
 
     private fun refreshState() {
+        val previousApps = installedApps
         installedApps = AppCatalog.discoverInstalled(packageManager)
+        prefs.migrateStreamPins(installedApps, packageManager)
+        // OpenPelo can enable or disable aliases while the All Apps grid is visible.
+        if (allAppsOverlay?.isOpen() == true &&
+            previousApps.map { it.launchKey } != installedApps.map { it.launchKey }
+        ) {
+            allAppsOverlay?.dismiss(animated = false)
+            openAllApps()
+        }
         musicUi?.appsChanged()
         val report = BikeHealth.inspect(this, prefs)
         healthReport = report
@@ -653,12 +662,12 @@ class StudioActivity : Activity() {
         val shelf = shelfContainer ?: return
         shelf.removeAllViews()
 
-        val byPkg = installedApps.associateBy { it.packageName }
+        val byKey = installedApps.associateBy { it.launchKey }
         val compactGrid = config.layout == HomeLayout.THREE_APPS
         val cells = mutableListOf<View>()
 
-        config.visibleSlots().forEachIndexed { slotIdx, pkg ->
-            val app = pkg?.let { byPkg[it] }
+        config.visibleSlots().forEachIndexed { slotIdx, key ->
+            val app = key?.let { byKey[it] }
             cells.add(editableSlotTile(slotIdx, app, large = compactGrid, config = config))
         }
         cells.add(allAppsTile(large = compactGrid, lockedForEdit = true))
@@ -753,7 +762,7 @@ class StudioActivity : Activity() {
         )
 
     private fun activeHeroPackage(heroPref: String? = prefs.primaryHeroPackage): String? =
-        (resolveActiveHero(heroPref) as? HeroResolution.Resolved)?.app?.packageName
+        (resolveActiveHero(heroPref) as? HeroResolution.Resolved)?.app?.launchKey
 
     private fun applyHeroToConfig(selectedPkg: String?, config: HomeConfig): HomeConfig {
         val newResolvedPkg = activeHeroPackage(selectedPkg)
@@ -777,11 +786,11 @@ class StudioActivity : Activity() {
             title = title,
             subtitle = "Choose an app for this spot. Picking an app already on Home swaps their spots.",
             candidates = candidates,
-            currentPackage = currentApp?.packageName,
+            currentPackage = currentApp?.launchKey,
             onHomePackages = onHome,
             showRemove = currentApp != null,
             onPick = { picked ->
-                draftConfig = config.assignSlot(slotIdx, picked.packageName)
+                draftConfig = config.assignSlot(slotIdx, picked.launchKey)
                 renderCustomizeUi(animate = true)
             },
             onRemove = {
@@ -818,13 +827,13 @@ class StudioActivity : Activity() {
             title = title,
             subtitle = "Choose an app for this spot. Picking an app already on Home swaps their spots.",
             candidates = candidates,
-            currentPackage = currentApp?.packageName,
+            currentPackage = currentApp?.launchKey,
             onHomePackages = onHome,
             showRemove = currentApp != null,
             onPick = { picked ->
                 val hadCustom = prefs.hasCustomHomeConfig()
-                val wasOnHome = picked.packageName in onHome
-                prefs.saveHomeConfig(current.assignSlot(slotIdx, picked.packageName))
+                val wasOnHome = picked.launchKey in onHome
+                prefs.saveHomeConfig(current.assignSlot(slotIdx, picked.launchKey))
                 val msg = when {
                     currentApp == null -> "Added ${picked.label} to Home"
                     wasOnHome -> "Swapped ${currentApp.label} and ${picked.label}"
@@ -862,7 +871,7 @@ class StudioActivity : Activity() {
             val label = if (selectedPkg == null) {
                 "Automatic"
             } else {
-                installedApps.firstOrNull { it.packageName == selectedPkg }?.label ?: "new app"
+                installedApps.firstOrNull { it.launchKey == selectedPkg }?.label ?: "new app"
             }
             showUndoBar(
                 "Main card set to $label",
@@ -1070,12 +1079,12 @@ class StudioActivity : Activity() {
         shelf.removeAllViews()
 
         val config = currentHomeConfig()
-        val byPkg = installedApps.associateBy { it.packageName }
+        val byKey = installedApps.associateBy { it.launchKey }
         val compactGrid = config.layout == HomeLayout.THREE_APPS
 
         val cells = mutableListOf<View>()
-        config.visibleSlots().forEachIndexed { slotIdx, pkg ->
-            val app = pkg?.let { byPkg[it] }
+        config.visibleSlots().forEachIndexed { slotIdx, key ->
+            val app = key?.let { byKey[it] }
             if (app != null) {
                 cells.add(appGridTile(app, slotIdx, large = compactGrid))
             } else {
@@ -1228,10 +1237,10 @@ class StudioActivity : Activity() {
             installedApps,
             excludePackages = emptySet(),
             heroPackage = heroPkg,
-        ).any { it.packageName != app.packageName }
+        ).any { it.launchKey != app.launchKey }
         val actions = QuickActions.forSurface(
             surface = surface,
-            pkg = app.packageName,
+            pkg = app.launchKey,
             config = current,
             heroPackage = heroPkg,
             hasReplacements = hasReplacements,
@@ -1252,7 +1261,7 @@ class StudioActivity : Activity() {
                         val emptyIdx = current.visibleSlots().indexOfFirst { it == null }
                         if (emptyIdx >= 0) {
                             val hadCustom = prefs.hasCustomHomeConfig()
-                            prefs.saveHomeConfig(current.withSlot(emptyIdx, app.packageName))
+                            prefs.saveHomeConfig(current.withSlot(emptyIdx, app.launchKey))
                             showUndoBar(
                                 "Added ${app.label} to Home",
                                 previousConfig = current,
@@ -1296,7 +1305,7 @@ class StudioActivity : Activity() {
     private fun currentHomeConfig(heroPref: String? = prefs.primaryHeroPackage): HomeConfig {
         val heroPkg = activeHeroPackage(heroPref)
         val defaults = AppCatalog.defaultPinned(installedApps, heroPackage = heroPkg)
-        val installedSet = installedApps.map { it.packageName }.toSet()
+        val installedSet = installedApps.map { it.launchKey }.toSet()
         return prefs.loadHomeConfig(defaults).sanitized(installedSet)
     }
 
@@ -1344,6 +1353,19 @@ class StudioActivity : Activity() {
             ver?.animate()?.cancel()
             ver?.animate()?.alpha(1f)?.setDuration(150L)?.start()
         }
+    }
+
+    private fun openAllApps() {
+        allAppsOverlay = StudioDialogs.showAllApps(
+            activity = this,
+            apps = installedApps,
+            onLaunch = { app ->
+                val intent = AppCatalog.launchIntent(packageManager, app)
+                if (intent != null) openIntent(intent, app.label)
+            },
+            onLongPress = { app -> openQuickActions(app, QuickActionSurface.ALL_APPS, slotIdx = null) },
+            onGetApps = { handleGetApps() },
+        )
     }
 
     private fun allAppsTile(large: Boolean, lockedForEdit: Boolean = false): View {
@@ -1407,18 +1429,7 @@ class StudioActivity : Activity() {
         }
 
         if (!lockedForEdit) {
-            StudioTheme.bindTouch(this, inner, 24) {
-                allAppsOverlay = StudioDialogs.showAllApps(
-                    activity = this@StudioActivity,
-                    apps = installedApps,
-                    onLaunch = { app ->
-                        val intent = AppCatalog.launchIntent(packageManager, app)
-                        if (intent != null) openIntent(intent, app.label)
-                    },
-                    onLongPress = { app -> openQuickActions(app, QuickActionSurface.ALL_APPS, slotIdx = null) },
-                    onGetApps = { handleGetApps() },
-                )
-            }
+            StudioTheme.bindTouch(this, inner, 24, ::openAllApps)
             return inner
         }
 

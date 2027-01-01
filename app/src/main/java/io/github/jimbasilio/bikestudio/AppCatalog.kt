@@ -35,7 +35,10 @@ data class InstalledApp(
     val accentColor: Int,
     val icon: Drawable? = null,
     val subtitle: String? = null,
-)
+) {
+    /** Stable Home tile identity. Android settings and updates still use [packageName]. */
+    val launchKey = AppCatalog.launchKey(packageName, activityName)
+}
 
 object AppCatalog {
     const val PKG_OPENRIDE = "dev.digitalducktape.openride.real"
@@ -44,6 +47,7 @@ object AppCatalog {
     const val PKG_GRUPETTO = "com.spop.poverlay"
     const val PKG_GRUPETTO_BETA = "com.spop.poverlay.beta"
     const val PKG_AFFERFREE = "org.afferfree"
+    const val PKG_OPENPELO_STREAMS = "com.doudar.openpelo.streams"
     const val PKG_PELOTON_ACTIVITY = "com.peloton.activity"
     const val PKG_PELOTON_LAUNCHER = "com.peloton.launcher"
     const val PKG_PELOTON_PLUGIN_UI = "com.onepeloton.systempluginui"
@@ -98,6 +102,7 @@ object AppCatalog {
         "com.zwift.zwiftgame" to CuratedMeta("Zwift", AppCategory.RIDE, StudioTheme.ORANGE, 45),
         "com.mywhoosh.whooshgame" to CuratedMeta("MyWhoosh", AppCategory.RIDE, StudioTheme.CYAN, 46),
         "com.rouvy.app" to CuratedMeta("ROUVY", AppCategory.RIDE, StudioTheme.RED, 47),
+        PKG_OPENPELO_STREAMS to CuratedMeta(category = AppCategory.RIDE, accent = StudioTheme.CYAN, defaultPriority = 48, subtitle = "Moonlight"),
         "org.cagnulen.qdomyoszwift" to CuratedMeta("QZ", AppCategory.RIDE, StudioTheme.CYAN, 135),
 
         // Tools
@@ -159,6 +164,7 @@ object AppCatalog {
         "com.zwift.zwiftgame",
         "com.mywhoosh.whooshgame",
         "com.rouvy.app",
+        PKG_OPENPELO_STREAMS,
         "org.cagnulen.qdomyoszwift",
     )
 
@@ -176,14 +182,14 @@ object AppCatalog {
         installed: List<InstalledApp>,
         apiLevel: Int,
     ): HeroResolution {
-        val byPkg = installed.associateBy { it.packageName }
+        val byKey = installed.associateBy { it.launchKey }
 
         // 1. Explicit rider pin always wins when installed
         if (!preferredHeroPackage.isNullOrBlank()) {
             val pinned = if (isOpenRidePackage(preferredHeroPackage)) {
-                resolveInstalledOpenRide(preferredOpenRide, byPkg)?.first ?: byPkg[preferredHeroPackage]
+                resolveInstalledOpenRide(preferredOpenRide, byKey)?.first ?: byKey[preferredHeroPackage]
             } else {
-                byPkg[preferredHeroPackage]
+                byKey[preferredHeroPackage]
             }
             if (pinned != null) {
                 return buildHeroResult(pinned, isExplicitPin = true)
@@ -192,13 +198,13 @@ object AppCatalog {
 
         // 2. OpenRide on Android 10+ (API 29+)
         if (apiLevel >= 29) {
-            resolveInstalledOpenRide(preferredOpenRide, byPkg)?.let { (app, _) ->
+            resolveInstalledOpenRide(preferredOpenRide, byKey)?.let { (app, _) ->
                 return buildHeroResult(app, isExplicitPin = false)
             }
         }
 
         // 3. Grupetto (works down to API 21)
-        val grupetto = byPkg[PKG_GRUPETTO_BETA] ?: byPkg[PKG_GRUPETTO]
+        val grupetto = byKey[PKG_GRUPETTO_BETA] ?: byKey[PKG_GRUPETTO]
         if (grupetto != null) {
             return buildHeroResult(grupetto, isExplicitPin = false)
         }
@@ -274,7 +280,7 @@ object AppCatalog {
         val heroManaged = heroExcludedPackages(heroPackage)
         return installed
             .filter {
-                it.packageName !in heroManaged &&
+                it.launchKey !in heroManaged &&
                     it.category != AppCategory.TOOLS &&
                     (curated[it.packageName]?.autoPin ?: true)
             }
@@ -285,7 +291,7 @@ object AppCatalog {
                 ),
             )
             .take(limit)
-            .map { it.packageName }
+            .map { it.launchKey }
     }
 
     fun isGrupettoPackage(packageName: String): Boolean =
@@ -305,7 +311,7 @@ object AppCatalog {
     ): List<InstalledApp> {
         val heroManaged = heroExcludedPackages(heroPackage)
         return installed
-            .filter { it.packageName !in heroManaged && it.packageName !in excludePackages }
+            .filter { it.launchKey !in heroManaged && it.launchKey !in excludePackages }
             .sortedWith(
                 compareBy<InstalledApp>(
                     { if (it.category == AppCategory.TOOLS) 1 else 0 },
@@ -403,8 +409,13 @@ object AppCatalog {
         else -> "Install and update community streaming, music, and utility apps"
     }
 
+    // Each OpenPelo alias is a separate game, even when only one is enabled.
+    // Other packages retain a single tile across Launcher and Leanback entries.
+    internal fun launchKey(pkg: String, activity: String?): String =
+        if (pkg == PKG_OPENPELO_STREAMS && activity != null) "$pkg/$activity" else pkg
+
     fun discoverInstalled(pm: PackageManager): List<InstalledApp> {
-        val byPkg = linkedMapOf<String, InstalledApp>()
+        val byKey = linkedMapOf<String, InstalledApp>()
         val intents = listOf(
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER),
             Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LEANBACK_LAUNCHER),
@@ -414,7 +425,9 @@ object AppCatalog {
             for (ri in resolved) {
                 val ai = ri.activityInfo ?: continue
                 val pkg = ai.packageName ?: continue
-                if (isHiddenPackage(pkg) || byPkg.containsKey(pkg)) continue
+                val activity = curated[pkg]?.explicitActivity ?: ai.name
+                val key = launchKey(pkg, activity)
+                if (isHiddenPackage(pkg) || byKey.containsKey(key)) continue
                 val rawLabel = ri.loadLabel(pm)?.toString()?.trim().orEmpty().ifEmpty { pkg }
                 val androidCat = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                     try {
@@ -427,13 +440,12 @@ object AppCatalog {
                 }
                 val (label, category, accent) = classify(pkg, rawLabel, androidCat)
                 val icon = try {
-                    pm.getApplicationIcon(pkg)
+                    if (pkg == PKG_OPENPELO_STREAMS) ri.loadIcon(pm) else pm.getApplicationIcon(pkg)
                 } catch (_: Exception) {
                     null
                 }
-                val activity = curated[pkg]?.explicitActivity ?: ai.name
                 val subtitle = curated[pkg]?.subtitle ?: if (category == AppCategory.OTHER) null else category.title
-                byPkg[pkg] = InstalledApp(
+                byKey[key] = InstalledApp(
                     packageName = pkg,
                     activityName = activity,
                     label = label,
@@ -444,13 +456,18 @@ object AppCatalog {
                 )
             }
         }
-        return byPkg.values.sortedWith(
+        return byKey.values.sortedWith(
             compareBy<InstalledApp>({ it.category.ordinal }, { it.label.lowercase() }),
         )
     }
 
     fun launchIntent(pm: PackageManager, app: InstalledApp): Intent? {
         val pkg = app.packageName
+        if (pkg == PKG_OPENPELO_STREAMS) {
+            // A package launch would silently start the first game for every tile.
+            val alias = app.activityName ?: return null
+            return Intent.makeMainActivity(ComponentName(pkg, alias)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
         val explicit = curated[pkg]?.explicitActivity
         if (explicit != null) {
             return Intent(Intent.ACTION_MAIN).setComponent(ComponentName(pkg, explicit))

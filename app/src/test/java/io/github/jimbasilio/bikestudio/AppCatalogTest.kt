@@ -6,6 +6,53 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppCatalogTest {
+    private val streams = listOf("ROUVY", "Zwift", "MyWhoosh").map { game ->
+        val pkg = AppCatalog.PKG_OPENPELO_STREAMS
+        val (label, category, accent) = AppCatalog.classify(pkg, game, null)
+        InstalledApp(pkg, "$pkg.$game", label, category, accent)
+    }
+
+    @Test
+    fun `OpenPelo streams have separate launcher keys alongside native games`() {
+        val pkg = AppCatalog.PKG_OPENPELO_STREAMS
+        assertEquals(listOf("ROUVY", "Zwift", "MyWhoosh"), streams.map { it.label })
+        assertTrue(streams.all { it.category == AppCategory.RIDE })
+        val nativeZwift = InstalledApp("com.zwift.zwiftgame", "com.zwift.zwiftgame.Main", "Zwift", AppCategory.RIDE, 0)
+        val apps = AppCatalog.allAppsOrdered(streams + nativeZwift)
+        assertEquals(
+            setOf("$pkg/$pkg.ROUVY", "$pkg/$pkg.Zwift", "$pkg/$pkg.MyWhoosh", nativeZwift.packageName),
+            apps.map { it.launchKey }.toSet(),
+        )
+        assertEquals(streams.map { it.launchKey }.toSet(), AppCatalog.defaultPinned(streams).toSet())
+    }
+
+    @Test
+    fun `selecting one stream as hero leaves its siblings available for the shelf`() {
+        val (rouvy, zwift, myWhoosh) = streams
+        val hero = AppCatalog.resolveHero(zwift.launchKey, OpenRideVariant.STANDARD, streams, apiLevel = 30)
+        assertEquals(zwift, (hero as HeroResolution.Resolved).app)
+        assertTrue(hero.isExplicitPin)
+        val shelf = AppCatalog.shelfCandidates(streams, heroPackage = zwift.launchKey)
+        assertEquals(setOf(rouvy, myWhoosh), shelf.toSet())
+        val remaining = AppCatalog.shelfCandidates(streams, setOf(rouvy.launchKey), heroPackage = zwift.launchKey)
+        assertEquals(listOf(myWhoosh), remaining)
+    }
+
+    @Test
+    fun `Add to Home and removing a stream only affect the selected alias`() {
+        val (rouvy, zwift, myWhoosh) = streams.map { it.launchKey }
+        val home = HomeConfig.fromOrdered(listOf(rouvy))
+        fun canAdd(key: String) = QuickAction.ADD_TO_HOME in QuickActions.forSurface(
+            QuickActionSurface.ALL_APPS, key, home, heroPackage = zwift, hasReplacements = false,
+        )
+        assertFalse(canAdd(rouvy))
+        assertFalse(canAdd(zwift))
+        assertTrue(canAdd(myWhoosh))
+        val pinned = home.withSlot(1, myWhoosh)
+        assertEquals(listOf(rouvy, myWhoosh, null), pinned.visibleSlots())
+        assertEquals(listOf(null, myWhoosh, null), pinned.sanitized(setOf(zwift, myWhoosh)).visibleSlots())
+    }
+
     @Test
     fun `hides peloton internals and self packages`() {
         assertTrue(AppCatalog.isHiddenPackage("com.peloton.activity"))

@@ -75,9 +75,18 @@ class FlywheelView(context: Context) : View(context) {
     private var attached = false
     private var active = false
     private var reducedMotion = false
+    private var contentAlpha = 1f
 
     private val idleTick = Runnable {
         if (active) invalidate()
+    }
+
+    /** Multiplies paint alphas inside [onDraw] to avoid View-level offscreen hardware layers. */
+    fun setContentAlpha(alpha: Float) {
+        val clamped = alpha.coerceIn(0f, 1f)
+        if (contentAlpha == clamped) return
+        contentAlpha = clamped
+        invalidate()
     }
 
     fun setAnimating(running: Boolean) {
@@ -215,7 +224,7 @@ class FlywheelView(context: Context) : View(context) {
         rgb: Int,
         alphaFrac: Float,
     ) {
-        val a = (alphaFrac * 255f).roundToInt().coerceIn(0, 255)
+        val a = (alphaFrac * contentAlpha * 255f).roundToInt().coerceIn(0, 255)
         if (a <= 0) return
         strokePaint.color = rgb
         strokePaint.alpha = a
@@ -239,8 +248,8 @@ class FlywheelView(context: Context) : View(context) {
         val sigma = baseRadius * (0.028f + 0.068f * expand)
         val attack = smooth(u / 0.07f)
         val fade = 1f - u
-        val haloPeak = burstStrength * 0.22f * attack * fade * fade
-        val corePeak = burstStrength * 0.24f * attack * fade * fade * fade
+        val haloPeak = burstStrength * 0.22f * attack * fade * fade * contentAlpha
+        val corePeak = burstStrength * 0.24f * attack * fade * fade * fade * contentAlpha
         if (haloPeak <= 0.004f && corePeak <= 0.004f) return
 
         val haloRgb = mixColor(mixColor(leadRgb, trailRgb, u * 0.45f), WHITE_RGB, 0.35f)
@@ -375,7 +384,7 @@ class FlywheelView(context: Context) : View(context) {
         val spinRad = Math.toRadians(currentAngleDeg.toDouble()).toFloat()
 
         // 1. Subtle studio radial glow behind wheel (smoothly cross-faded across palette morphs + POP bloom)
-        val totalGlowAlpha = (165 + (90 * blur) + (42 * popFlash)).coerceIn(0f, 255f)
+        val totalGlowAlpha = ((165 + (90 * blur) + (42 * popFlash)) * contentAlpha).coerceIn(0f, 255f)
         if (inBurst && paletteBlend > 0.01f && paletteBlend < 0.99f) {
             glowPaint.shader = ambientGlows[settledIdx]
             glowPaint.alpha = (totalGlowAlpha * (1f - paletteBlend)).roundToInt().coerceIn(0, 255)
@@ -422,7 +431,7 @@ class FlywheelView(context: Context) : View(context) {
                 }
                 strokePaint.color = if (sideIdx == 1) leadRgb else trailRgb
                 val baseAlpha = if (sideIdx == 1) 0.42f else 0.22f
-                strokePaint.alpha = (baseAlpha * (1f - blur) * 255f).roundToInt().coerceIn(0, 255)
+                strokePaint.alpha = (baseAlpha * (1f - blur) * contentAlpha * 255f).roundToInt().coerceIn(0, 255)
                 canvas.drawLines(spokeLines, strokePaint)
             }
         }
@@ -455,11 +464,11 @@ class FlywheelView(context: Context) : View(context) {
         // 6. Jewel-like hub with spinning 62-degree white glint
         drawScaledArc(canvas, r * 0.095f, 0f, 360f, (r * 0.009f).coerceAtLeast(1.6f), leadRgb, 0.78f)
         fillPaint.color = trailRgb
-        fillPaint.alpha = (0.45f * 255f).roundToInt()
+        fillPaint.alpha = (0.45f * contentAlpha * 255f).roundToInt().coerceIn(0, 255)
         canvas.drawCircle(0f, 0f, r * 0.060f, fillPaint)
         drawScaledArc(canvas, r * 0.074f, currentAngleDeg, 62f, (r * 0.010f).coerceAtLeast(1.7f), WHITE_RGB, 0.84f)
         fillPaint.color = leadRgb
-        fillPaint.alpha = (0.92f * 255f).roundToInt()
+        fillPaint.alpha = (0.92f * contentAlpha * 255f).roundToInt().coerceIn(0, 255)
         canvas.drawCircle(0f, 0f, (r * 0.016f).coerceAtLeast(2.2f), fillPaint)
 
         canvas.restore()

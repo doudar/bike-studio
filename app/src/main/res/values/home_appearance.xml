@@ -1,0 +1,14 @@
+<resources>
+    <string name="home_customize_hint">Tap a card to change it, or try a new look below.</string>
+    <string name="home_wallpaper">Wallpaper</string>
+    <string name="home_wallpaper_description">%1$s wallpaper</string>
+    <string name="home_classic">Classic</string>
+    <string name="home_canyon">Canyon highway</string>
+    <string name="home_alpine">Alpine pass</string>
+    <string name="home_coast">Coast road</string>
+    <string name="home_aurora">Northern lights</string>
+    <string name="home_solid">Solid</string>
+    <string name="home_glass">Glass</string>
+    <string name="home_tiles_description">%1$s tiles</string>
+    <string name="home_flywheel">Flywheel</string>
+</resources>

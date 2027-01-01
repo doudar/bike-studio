@@ -1,6 +1,7 @@
 package io.github.jimbasilio.bikestudio
 
 import android.content.Context
+import android.content.pm.PackageManager
 
 enum class OpenRideVariant(val id: String) {
     STANDARD("standard"),
@@ -124,7 +125,7 @@ class StudioPreferences(context: Context) {
         get() = OpenRideVariant.fromId(prefs.getString(KEY_PREFERRED_OPENRIDE, null))
         set(value) = prefs.edit().putString(KEY_PREFERRED_OPENRIDE, value.id).apply()
 
-    /** Nullable explicit primary hero app package (`null` = Automatic resolution). */
+    /** Explicit primary hero launch key (`null` = Automatic resolution). */
     var primaryHeroPackage: String?
         get() = prefs.getString(KEY_PRIMARY_HERO_PACKAGE, null)?.trim()?.takeIf { it.isNotEmpty() }
         set(value) {
@@ -164,6 +165,22 @@ class StudioPreferences(context: Context) {
     }
 
     fun hasCustomHomeConfig(): Boolean = prefs.contains(KEY_HOME_SLOTS) || prefs.contains(KEY_PINNED_APPS)
+
+    /** Upgrade a package-only pin to the game the old package launch actually opened. */
+    fun migrateStreamPins(installed: List<InstalledApp>, pm: PackageManager) {
+        val pkg = AppCatalog.PKG_OPENPELO_STREAMS
+        if (installed.none { it.packageName == pkg }) return
+        val config = loadHomeConfig(emptyList())
+        val wasHero = primaryHeroPackage == pkg
+        val slot = config.slots.indexOf(pkg)
+        if (!wasHero && slot < 0) return
+
+        val activity = pm.getLaunchIntentForPackage(pkg)?.component?.className
+            ?: pm.getLeanbackLaunchIntentForPackage(pkg)?.component?.className
+        val migratedKey = resolveMigratedStreamKey(pkg, installed, activity) ?: return
+        if (wasHero) primaryHeroPackage = migratedKey
+        if (slot >= 0) saveHomeConfig(config.withSlot(slot, migratedKey))
+    }
 
     fun loadHomeConfig(defaultPackages: List<String>): HomeConfig {
         val rawSlots = prefs.getString(KEY_HOME_SLOTS, null)
@@ -305,5 +322,21 @@ class StudioPreferences(context: Context) {
         private const val KEY_PENDING_SELF_UPDATE_VERSION = "pending_self_update_version"
         private const val KEY_PENDING_SELF_UPDATE_TS = "pending_self_update_ts"
         private const val KEY_COMPLETED_SELF_UPDATE_VERSION = "completed_self_update_version"
+
+        /**
+         * Resolves the stream [InstalledApp.launchKey] to replace a legacy package-only pin.
+         * Requires an exact match against [launchActivity] (the game the previous package launch
+         * actually opened); returns `null` on a transient mismatch so the stored pin is kept
+         * untouched for retry rather than overwritten with a guess.
+         */
+        internal fun resolveMigratedStreamKey(
+            pkg: String,
+            installed: List<InstalledApp>,
+            launchActivity: String?,
+        ): String? {
+            if (launchActivity.isNullOrBlank()) return null
+            val expectedKey = AppCatalog.launchKey(pkg, launchActivity)
+            return installed.firstOrNull { it.packageName == pkg && it.launchKey == expectedKey }?.launchKey
+        }
     }
 }

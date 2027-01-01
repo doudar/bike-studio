@@ -6,6 +6,91 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AppCatalogTest {
+    private val streams = listOf("ROUVY", "Zwift", "MyWhoosh").map { game ->
+        val pkg = AppCatalog.PKG_OPENPELO_STREAMS
+        val (label, category, accent) = AppCatalog.classify(pkg, game, null)
+        InstalledApp(pkg, "$pkg.$game", label, category, accent)
+    }
+
+    @Test
+    fun `OpenPelo streams have separate launcher keys alongside native games`() {
+        val pkg = AppCatalog.PKG_OPENPELO_STREAMS
+        assertEquals(listOf("ROUVY", "Zwift", "MyWhoosh"), streams.map { it.label })
+        assertTrue(streams.all { it.category == AppCategory.RIDE })
+        val nativeZwift = InstalledApp("com.zwift.zwiftgame", "com.zwift.zwiftgame.Main", "Zwift", AppCategory.RIDE, 0)
+        val apps = AppCatalog.allAppsOrdered(streams + nativeZwift)
+        assertEquals(
+            setOf("$pkg/$pkg.ROUVY", "$pkg/$pkg.Zwift", "$pkg/$pkg.MyWhoosh", nativeZwift.packageName),
+            apps.map { it.launchKey }.toSet(),
+        )
+        assertEquals(streams.map { it.launchKey }.toSet(), AppCatalog.defaultPinned(streams).toSet())
+    }
+
+    @Test
+    fun `selecting one stream as hero leaves its siblings available for the shelf`() {
+        val (rouvy, zwift, myWhoosh) = streams
+        val hero = AppCatalog.resolveHero(zwift.launchKey, OpenRideVariant.STANDARD, streams, apiLevel = 30)
+        assertEquals(zwift, (hero as HeroResolution.Resolved).app)
+        assertTrue(hero.isExplicitPin)
+        val shelf = AppCatalog.shelfCandidates(streams, heroPackage = zwift.launchKey)
+        assertEquals(setOf(rouvy, myWhoosh), shelf.toSet())
+        val remaining = AppCatalog.shelfCandidates(streams, setOf(rouvy.launchKey), heroPackage = zwift.launchKey)
+        assertEquals(listOf(myWhoosh), remaining)
+    }
+
+    @Test
+    fun `Add to Home and removing a stream only affect the selected alias`() {
+        val (rouvy, zwift, myWhoosh) = streams.map { it.launchKey }
+        val home = HomeConfig.fromOrdered(listOf(rouvy))
+        fun canAdd(key: String) = QuickAction.ADD_TO_HOME in QuickActions.forSurface(
+            QuickActionSurface.ALL_APPS, key, home, heroPackage = zwift, hasReplacements = false,
+        )
+        assertFalse(canAdd(rouvy))
+        assertFalse(canAdd(zwift))
+        assertTrue(canAdd(myWhoosh))
+        val pinned = home.withSlot(1, myWhoosh)
+        assertEquals(listOf(rouvy, myWhoosh, null), pinned.visibleSlots())
+        assertEquals(listOf(null, myWhoosh, null), pinned.sanitized(setOf(zwift, myWhoosh)).visibleSlots())
+    }
+
+    @Test
+    fun `stream pin migration requires an exact activity match so transient states do not guess`() {
+        val pkg = AppCatalog.PKG_OPENPELO_STREAMS
+        val (rouvy, zwift, myWhoosh) = streams
+        val otherApp = InstalledApp("com.netflix.mediaclient", "com.netflix.Main", "Netflix", AppCategory.WATCH, 0)
+        val installed = listOf(otherApp, rouvy, zwift, myWhoosh)
+
+        // Exact match on a non-first stream entry
+        assertEquals(
+            zwift.launchKey,
+            StudioPreferences.resolveMigratedStreamKey(pkg, installed, zwift.activityName),
+        )
+        // Null launch activity returns null so the legacy pin stays stored for retry
+        assertEquals(
+            null,
+            StudioPreferences.resolveMigratedStreamKey(pkg, installed, null),
+        )
+        // Non-matching activity returns null instead of overwriting the pin with a guess
+        assertEquals(
+            null,
+            StudioPreferences.resolveMigratedStreamKey(pkg, installed, "$pkg.Removed"),
+        )
+        // Returns null when no stream entries are installed
+        assertEquals(
+            null,
+            StudioPreferences.resolveMigratedStreamKey(pkg, listOf(otherApp), zwift.activityName),
+        )
+    }
+
+    @Test
+    fun `streams with identical labels sort deterministically by launchKey`() {
+        val pkg = AppCatalog.PKG_OPENPELO_STREAMS
+        val b = InstalledApp(pkg, "$pkg.B", "Stream", AppCategory.RIDE, 0)
+        val a = InstalledApp(pkg, "$pkg.A", "Stream", AppCategory.RIDE, 0)
+        assertEquals(listOf(a.launchKey, b.launchKey), AppCatalog.allAppsOrdered(listOf(b, a)).map { it.launchKey })
+        assertEquals(listOf(a.launchKey, b.launchKey), AppCatalog.primaryHeroCandidates(listOf(b, a)).map { it.launchKey })
+    }
+
     @Test
     fun `hides peloton internals and self packages`() {
         assertTrue(AppCatalog.isHiddenPackage("com.peloton.activity"))

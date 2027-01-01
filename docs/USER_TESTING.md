@@ -149,6 +149,7 @@ Test across these three mindsets whenever running observed sessions (include var
 - **Invariants:**
   - Cancel restores the exact prior layout; Home/Back during editing behaves predictably.
   - Switching between 3 and 5 favorites preserves selections; saved layout survives sleep & reboot.
+  - With multiple games enabled in OpenPelo Streams, check that each has its own name and icon in **All Apps**. Pin two games to Home, change one, and verify the other still opens the correct game.
   - Uninstalling a pinned app (or primary Hero app) falls back cleanly with zero broken tiles.
   - Long-press on the main card, a Home tile, or an All Apps tile opens the same Bike Studio options sheet; no long-press ever opens an Android system screen directly. Cancel or tapping outside returns with no change, picking an app already on Home swaps their spots automatically, Replace / Change main card / Remove all offer Undo, and **All Apps** always remains reachable.
 
